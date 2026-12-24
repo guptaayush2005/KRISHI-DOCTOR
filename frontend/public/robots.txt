@@ -1,0 +1,18 @@
+User-agent: *
+Allow: /
+Allow: /about
+Allow: /contact
+Allow: /schemes
+Allow: /ecosystem
+Allow: /privacy
+Allow: /terms
+Disallow: /admin
+Disallow: /dashboard
+Disallow: /profile
+Disallow: /farms
+Disallow: /monitoring
+Disallow: /results/
+Disallow: /compare
+Disallow: /auth
+
+Sitemap: https://krishidoctor.example/sitemap.xml

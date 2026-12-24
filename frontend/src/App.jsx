@@ -1,0 +1,119 @@
+import { BrowserRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
+import { lazy, Suspense, useEffect } from 'react';
+import { LanguageProvider, useLanguage } from './context/LanguageContext';
+import { AuthProvider, useAuth } from './context/AuthContext';
+import Navbar from './components/Navbar';
+import BottomNav from './components/BottomNav';
+import Footer from './components/Footer';
+import OfflineBanner from './components/OfflineBanner';
+import { initNativeShell } from './utils/mobile';
+import { api } from './services/api';
+
+// Code-split routes for faster initial load on mobile/2G/3G networks
+const HomePage = lazy(() => import('./pages/HomePage'));
+const ScanPage = lazy(() => import('./pages/ScanPage'));
+const ResultPage = lazy(() => import('./pages/ResultPage'));
+const AssistantPage = lazy(() => import('./pages/AssistantPage'));
+const DashboardPage = lazy(() => import('./pages/DashboardPage'));
+const AuthPage = lazy(() => import('./pages/AuthPage'));
+const ProfilePage = lazy(() => import('./pages/ProfilePage'));
+const ComparePage = lazy(() => import('./pages/ComparePage'));
+const AdminPage = lazy(() => import('./pages/AdminPage'));
+const MonitoringPage = lazy(() => import('./pages/MonitoringPage'));
+const IntelligencePage = lazy(() => import('./pages/IntelligencePage'));
+const SchemesPage = lazy(() => import('./pages/SchemesPage'));
+const CommunityPage = lazy(() => import('./pages/CommunityPage'));
+const EcosystemPage = lazy(() => import('./pages/EcosystemPage'));
+const FarmsPage = lazy(() => import('./pages/FarmsPage'));
+const ExpertAuthPage = lazy(() => import('./pages/ExpertAuthPage'));
+const ExpertDashboardPage = lazy(() => import('./pages/ExpertDashboardPage'));
+const LiveConsultPage = lazy(() => import('./pages/LiveConsultPage'));
+const ChatRoomPage = lazy(() => import('./pages/ChatRoomPage'));
+const GovtHelpCenterPage = lazy(() => import('./pages/GovtHelpCenterPage'));
+const AboutPage = lazy(() => import('./pages/InfoPages').then((m) => ({ default: m.AboutPage })));
+const ContactPage = lazy(() => import('./pages/InfoPages').then((m) => ({ default: m.ContactPage })));
+const PrivacyPage = lazy(() => import('./pages/InfoPages').then((m) => ({ default: m.PrivacyPage })));
+const TermsPage = lazy(() => import('./pages/InfoPages').then((m) => ({ default: m.TermsPage })));
+
+function ScrollToTop() {
+  const { pathname } = useLocation();
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [pathname]);
+  return null;
+}
+
+function NativeBridge() {
+  const navigate = useNavigate();
+  const { verifySession } = useAuth();
+  const { language } = useLanguage();
+  useEffect(() => {
+    let cleanup = () => {};
+    initNativeShell({
+      navigate,
+      onResume: () => verifySession(),
+      onPushToken: (tok) => api.registerDeviceToken(tok, 'android', language).catch(() => {}),
+    }).then((fn) => {
+      cleanup = fn;
+    });
+    return () => cleanup();
+  }, [language]);
+  return null;
+}
+
+function PageFallback() {
+  return (
+    <div className="container section">
+      <div className="skeleton" style={{ height: 32, width: '40%', marginBottom: 16 }} />
+      <div className="skeleton" style={{ height: 220 }} />
+    </div>
+  );
+}
+
+export default function App() {
+  return (
+    <LanguageProvider>
+      <AuthProvider>
+        <BrowserRouter>
+          <ScrollToTop />
+          <NativeBridge />
+          <OfflineBanner />
+          <Navbar />
+          <main className="page-main">
+            <Suspense fallback={<PageFallback />}>
+              <Routes>
+                <Route path="/" element={<HomePage />} />
+                <Route path="/scan" element={<ScanPage />} />
+                <Route path="/monitoring" element={<MonitoringPage />} />
+                <Route path="/farms" element={<FarmsPage />} />
+                <Route path="/advisory" element={<IntelligencePage />} />
+                <Route path="/ecosystem" element={<EcosystemPage />} />
+                <Route path="/live-experts" element={<LiveConsultPage />} />
+                <Route path="/expert/auth" element={<ExpertAuthPage />} />
+                <Route path="/expert/dashboard" element={<ExpertDashboardPage />} />
+                <Route path="/chat/:id" element={<ChatRoomPage />} />
+                <Route path="/sahayata-kendra" element={<GovtHelpCenterPage />} />
+                <Route path="/schemes" element={<SchemesPage />} />
+                <Route path="/community" element={<CommunityPage />} />
+                <Route path="/results/:id" element={<ResultPage />} />
+                <Route path="/assistant" element={<AssistantPage />} />
+                <Route path="/dashboard" element={<DashboardPage />} />
+                <Route path="/compare" element={<ComparePage />} />
+                <Route path="/admin" element={<AdminPage />} />
+                <Route path="/auth" element={<AuthPage />} />
+                <Route path="/profile" element={<ProfilePage />} />
+                <Route path="/about" element={<AboutPage />} />
+                <Route path="/contact" element={<ContactPage />} />
+                <Route path="/privacy" element={<PrivacyPage />} />
+                <Route path="/terms" element={<TermsPage />} />
+                <Route path="*" element={<HomePage />} />
+              </Routes>
+            </Suspense>
+          </main>
+          <Footer />
+          <BottomNav />
+        </BrowserRouter>
+      </AuthProvider>
+    </LanguageProvider>
+  );
+}

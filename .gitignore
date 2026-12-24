@@ -1,0 +1,34 @@
+# Environment & Secrets
+.env
+.env.*
+!.env.example
+!.env.android.example
+*.jks
+*.keystore
+google-services.json
+
+# Python / Backend
+venv/
+.venv/
+__pycache__/
+*.pyc
+backend/*.db
+backend/*.db-journal
+backend/backups/
+backend/uploads/*
+!backend/uploads/.gitkeep
+
+# Datasets (very large local training files)
+dataset/
+plantvillage/
+
+# Node / Frontend / Build Artifacts
+node_modules/
+frontend/node_modules/
+frontend/dist/
+frontend/android/app/build/
+frontend/android/.gradle/
+frontend/android/local.properties
+*.log
+.DS_Store
+Thumbs.db

@@ -1,0 +1,68 @@
+import os
+from pathlib import Path
+from dotenv import load_dotenv
+
+BACKEND_DIR = Path(__file__).resolve().parent.parent
+PROJECT_ROOT = BACKEND_DIR.parent
+
+load_dotenv(BACKEND_DIR / ".env")
+
+DATABASE_URL = os.getenv("DATABASE_URL", f"sqlite:///{(BACKEND_DIR / 'krishi_doctor.db').as_posix()}")
+
+JWT_SECRET_KEY = os.getenv("JWT_SECRET_KEY", "krishi-doctor-dev-secret-change-in-production-2026")
+JWT_ALGORITHM = "HS256"
+JWT_EXPIRE_HOURS = int(os.getenv("JWT_EXPIRE_HOURS", "168"))
+
+CORS_ORIGINS = [
+    origin.strip()
+    for origin in os.getenv(
+        "CORS_ORIGINS",
+        "http://localhost:5173,http://127.0.0.1:5173,http://localhost:3000,http://127.0.0.1:3000",
+    ).split(",")
+    if origin.strip()
+]
+
+MAX_UPLOAD_MB = int(os.getenv("MAX_UPLOAD_MB", "10"))
+MAX_UPLOAD_BYTES = MAX_UPLOAD_MB * 1024 * 1024
+ALLOWED_IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp"}
+ALLOWED_IMAGE_FORMATS = {"JPEG", "PNG", "WEBP"}
+
+_upload_dir_env = os.getenv("UPLOAD_DIR", "")
+UPLOAD_DIR = Path(_upload_dir_env) if _upload_dir_env else (BACKEND_DIR / "uploads")
+UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+
+_model_path_env = os.getenv("MODEL_PATH", "")
+MODEL_PATH = Path(_model_path_env) if _model_path_env else (PROJECT_ROOT / "model" / "crop_disease_model.pth")
+
+_class_path_env = os.getenv("CLASS_NAMES_PATH", "")
+CLASS_NAMES_PATH = Path(_class_path_env) if _class_path_env else (PROJECT_ROOT / "model" / "class_names.json")
+
+CONFIDENCE_THRESHOLD = float(os.getenv("CONFIDENCE_THRESHOLD", "0.65"))
+
+GOOGLE_CLIENT_ID = os.getenv("GOOGLE_CLIENT_ID", "").strip()
+GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "").strip()
+GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-2.5-flash").strip()
+
+SUPPORTED_LANGUAGES = [
+    {"code": "hi", "name": "Hindi", "native_name": "हिन्दी", "script": "Devanagari"},
+    {"code": "en", "name": "English", "native_name": "English", "script": "Latin"},
+    {"code": "bho", "name": "Bhojpuri", "native_name": "भोजपुरी", "script": "Devanagari"},
+    {"code": "pa", "name": "Punjabi", "native_name": "ਪੰਜਾਬੀ", "script": "Gurmukhi"},
+    {"code": "mr", "name": "Marathi", "native_name": "मराठी", "script": "Devanagari"},
+    {"code": "gu", "name": "Gujarati", "native_name": "ગુજરાતી", "script": "Gujarati"},
+    {"code": "bn", "name": "Bengali", "native_name": "বাংলা", "script": "Bengali"},
+    {"code": "ta", "name": "Tamil", "native_name": "தமிழ்", "script": "Tamil"},
+    {"code": "te", "name": "Telugu", "native_name": "తెలుగు", "script": "Telugu"},
+    {"code": "kn", "name": "Kannada", "native_name": "ಕನ್ನಡ", "script": "Kannada"},
+    {"code": "ml", "name": "Malayalam", "native_name": "മലയാളം", "script": "Malayalam"},
+    {"code": "or", "name": "Odia", "native_name": "ଓଡ଼ିଆ", "script": "Odia"},
+]
+
+LANGUAGE_CODES = {lang["code"] for lang in SUPPORTED_LANGUAGES}
+
+
+def normalize_lang(code: str | None) -> str:
+    if not code:
+        return "hi"
+    cleaned = code.strip().lower()
+    return cleaned if cleaned in LANGUAGE_CODES else "hi"
