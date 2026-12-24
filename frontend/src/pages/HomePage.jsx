@@ -5,19 +5,25 @@ import {
   Camera,
   CheckCircle2,
   Cpu,
+  Download,
   FileText,
   Globe2,
   Leaf,
   ShieldCheck,
+  Smartphone,
   Sparkles,
   Sprout,
   Upload,
 } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
+import { isNativeApp } from '../utils/mobile';
 import WeatherWidget from '../components/WeatherWidget';
 
 export default function HomePage() {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
+  const hi = language !== 'en';
+  const showApkDownload = !isNativeApp();
+  const apkUrl = '/downloads/krishi-doctor.apk';
 
   const features = [
     { icon: Cpu, title: t('feat1Title'), desc: t('feat1Desc'), box: '' },
@@ -55,6 +61,17 @@ export default function HomePage() {
               <a href="#how-it-works" className="btn btn-outline btn-lg">
                 {t('heroCtaSecondary')}
               </a>
+              {showApkDownload && (
+                <a
+                  href={apkUrl}
+                  download="KRISHI-DOCTOR.apk"
+                  className="btn btn-outline btn-lg"
+                  style={{ borderColor: 'var(--color-primary)', color: 'var(--color-primary)' }}
+                >
+                  <Download size={18} />
+                  <span>{hi ? 'Android App डाउनलोड करें' : 'Download Android App'}</span>
+                </a>
+              )}
             </div>
 
             <div className="hero-trust">
@@ -244,6 +261,91 @@ export default function HomePage() {
           <WeatherWidget />
         </div>
       </section>
+
+      {/* ANDROID APP DOWNLOAD SECTION */}
+      {showApkDownload && (
+        <section id="download-app" className="section" style={{ paddingTop: 0 }}>
+          <div className="container">
+            <div
+              className="card"
+              style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))',
+                gap: 24,
+                alignItems: 'center',
+                padding: '28px',
+                border: '1px solid #bbf7d0',
+                background: '#f0fdf4',
+              }}
+            >
+              <div>
+                <div
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 8,
+                    padding: '4px 12px',
+                    borderRadius: 999,
+                    background: '#dcfce7',
+                    color: 'var(--color-primary)',
+                    fontSize: '0.82rem',
+                    fontWeight: 700,
+                    marginBottom: 12,
+                  }}
+                >
+                  <Smartphone size={15} />
+                  <span>{hi ? 'Android मोबाइल ऐप (APK)' : 'Android Mobile App (APK)'}</span>
+                </div>
+                <h2 style={{ margin: '0 0 10px', fontSize: 'clamp(1.3rem, 2.5vw, 1.75rem)', color: 'var(--color-primary)' }}>
+                  {hi ? 'अपने फ़ोन में KRISHI DOCTOR ऐप चलाएँ' : 'Install KRISHI DOCTOR on Your Android Phone'}
+                </h2>
+                <p style={{ margin: '0 0 16px', color: 'var(--color-text-secondary)', fontSize: '0.94rem', lineHeight: 1.6 }}>
+                  {hi
+                    ? 'सीधा कैमरा स्कैन, लाइव विशेषज्ञ चैट, मौसम अलर्ट और ऑफ़लाइन रिपोर्ट देखने की सुविधा — सीधे वेबसाइट से सुरक्षित APK डाउनलोड करें।'
+                    : 'Direct camera leaf scanning, live expert chat, weather alerts, and offline saved reports — download the official APK directly from this website.'}
+                </p>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, fontSize: '0.82rem', color: 'var(--color-primary)', fontWeight: 600 }}>
+                  <span className="badge badge-healthy">v1.0</span>
+                  <span className="badge badge-healthy">~13 MB</span>
+                  <span className="badge badge-healthy">Android 7.0+</span>
+                  <span className="badge badge-healthy">{hi ? 'मुफ़्त' : 'Free'}</span>
+                </div>
+              </div>
+
+              <div style={{ display: 'grid', gap: 12, justifyItems: 'start' }}>
+                <a
+                  href={apkUrl}
+                  download="KRISHI-DOCTOR.apk"
+                  className="btn btn-primary btn-lg"
+                  style={{ width: '100%', justifyContent: 'center' }}
+                >
+                  <Download size={20} />
+                  <span>{hi ? 'APK डाउनलोड करें (KRISHI-DOCTOR.apk)' : 'Download APK (KRISHI-DOCTOR.apk)'}</span>
+                </a>
+                <div
+                  style={{
+                    width: '100%',
+                    padding: '12px 14px',
+                    borderRadius: 12,
+                    background: '#fff',
+                    border: '1px solid #dcfce7',
+                    fontSize: '0.82rem',
+                    color: 'var(--color-text-secondary)',
+                    lineHeight: 1.55,
+                  }}
+                >
+                  <strong style={{ color: 'var(--color-primary)', display: 'block', marginBottom: 4 }}>
+                    {hi ? 'इंस्टॉल कैसे करें:' : 'How to install:'}
+                  </strong>
+                  {hi
+                    ? '1. APK डाउनलोड करें → 2. फ़ाइल खोलें → 3. "Install unknown apps" की अनुमति दें → 4. Install दबाएँ।'
+                    : '1. Download APK → 2. Open the file → 3. Allow "Install unknown apps" → 4. Tap Install.'}
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+      )}
 
       {/* RESPONSIBLE AI DISCLAIMER & CTA */}
       <section className="section" style={{ paddingTop: 0 }}>

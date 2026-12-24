@@ -6,6 +6,7 @@
 *.jks
 *.keystore
 google-services.json
+!frontend/public/downloads/krishi-doctor.apk
 
 # Python / Backend
 venv/
