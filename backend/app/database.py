@@ -1,16 +1,64 @@
+import os
+import ssl
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
+
 from sqlalchemy import create_engine, inspect, text
 from sqlalchemy.orm import sessionmaker, declarative_base
 from .config import DATABASE_URL
 
-is_sqlite = DATABASE_URL.startswith("sqlite")
 
-engine_kwargs = {"pool_pre_ping": True}
-if is_sqlite:
-    engine_kwargs["connect_args"] = {"check_same_thread": False}
-else:
-    engine_kwargs["pool_recycle"] = 1800
+def _prepare_database_config(raw_url: str):
+    """Normalize SQLite / Cloud MySQL (Aiven, TiDB, Railway, RDS) URLs and SSL options."""
+    url = raw_url.strip()
+    if url.startswith("mysql://"):
+        url = "mysql+pymysql://" + url[len("mysql://"):]
 
-engine = create_engine(DATABASE_URL, **engine_kwargs)
+    if url.startswith("sqlite"):
+        return url, {"pool_pre_ping": True, "connect_args": {"check_same_thread": False}}
+
+    parsed = urlsplit(url)
+    params = parse_qsl(parsed.query, keep_blank_values=True)
+    cleaned_params = []
+    need_ssl = False
+    for key, val in params:
+        lower = key.lower()
+        if lower in {"ssl-mode", "ssl_mode", "sslmode"}:
+            if val.upper() not in {"DISABLED", "OFF", "FALSE", "0"}:
+                need_ssl = True
+            continue
+        if lower == "ssl":
+            if val.lower() in {"true", "1", "required", "yes"}:
+                need_ssl = True
+            continue
+        cleaned_params.append((key, val))
+
+    if "charset" not in {k.lower() for k, _ in cleaned_params} and url.startswith("mysql+pymysql"):
+        cleaned_params.append(("charset", "utf8mb4"))
+
+    host = (parsed.hostname or "").lower()
+    if any(marker in host for marker in ("aivencloud.com", "tidbcloud.com", "psdb.cloud", "rds.amazonaws.com", "mysql.database.azure.com")):
+        need_ssl = True
+
+    ssl_ca = os.getenv("DB_SSL_CA", "").strip()
+    connect_args = {}
+    if need_ssl or ssl_ca or os.getenv("DB_SSL_REQUIRED", "").lower() in {"1", "true", "yes"}:
+        if ssl_ca and os.path.exists(ssl_ca):
+            connect_args["ssl"] = {"ca": ssl_ca}
+        else:
+            ctx = ssl.create_default_context()
+            connect_args["ssl"] = ctx
+
+    normalized_url = urlunsplit((parsed.scheme, parsed.netloc, parsed.path, urlencode(cleaned_params), parsed.fragment))
+    kwargs = {"pool_pre_ping": True, "pool_recycle": 1800}
+    if connect_args:
+        kwargs["connect_args"] = connect_args
+    return normalized_url, kwargs
+
+
+_effective_url, engine_kwargs = _prepare_database_config(DATABASE_URL)
+is_sqlite = _effective_url.startswith("sqlite")
+
+engine = create_engine(_effective_url, **engine_kwargs)
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 Base = declarative_base()
 
