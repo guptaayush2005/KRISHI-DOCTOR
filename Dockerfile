@@ -20,7 +20,8 @@ RUN grep -viE "^(torch|torchvision)" /app/backend/requirements.txt > /tmp/req.tx
     pip install --no-cache-dir -r /tmp/req.txt && \
     rm /tmp/req.txt
 
-# Copy backend code and trained PyTorch model
+# Copy backend code, shared root-level modules, and trained PyTorch model
+COPY weather_service.py weather_risk.py advice_engine.py /app/
 COPY backend/ /app/backend/
 COPY model/ /app/model/
 
