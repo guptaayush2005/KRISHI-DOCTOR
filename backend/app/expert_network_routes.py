@@ -20,6 +20,7 @@ from .ml_service import save_optimized_image, validate_and_open_image
 from .models import (
     ChatReport,
     ConsultationMessage,
+    ConsultationReview,
     ExpertConsultation,
     ExpertProfile,
     GovtHelpline,
@@ -105,7 +106,9 @@ def _serialize_expert(ep: ExpertProfile, saved_ids: set[int] | None = None) -> d
         "organization": ep.organization,
         "registration_no": ep.registration_no,
         "languages": ep.languages,
+        "state": ep.state,
         "district": ep.district,
+        "consultation_fee_inr": int(ep.consultation_fee_inr or 0),
         "bio": ep.bio,
         "photo_url": f"/uploads/{ep.photo_filename}" if ep.photo_filename else None,
         "certificate_url": f"/uploads/{ep.certificate_filename}" if ep.certificate_filename else None,
@@ -152,6 +155,13 @@ def _serialize_consultation(c: ExpertConsultation, db: Session, viewer_uid: int 
         "question": c.question,
         "image_url": f"/uploads/{c.image_filename}" if c.image_filename else None,
         "status": c.status,
+        "consultation_fee_inr": int(c.consultation_fee_inr or 0),
+        "platform_fee_inr": int(c.platform_fee_inr or 0),
+        "total_payable_inr": int(c.total_payable_inr or 0),
+        "currency": c.currency or "INR",
+        "payment_status": c.payment_status or "not_required",
+        "razorpay_order_id": c.razorpay_order_id,
+        "razorpay_payment_id": c.razorpay_payment_id,
         "expert_response": c.expert_response,
         "farmer_rating": c.farmer_rating,
         "farmer_feedback": c.farmer_feedback,
@@ -226,7 +236,9 @@ async def register_expert(
     experience_years: int = Form(0),
     organization: Optional[str] = Form(None),
     registration_no: Optional[str] = Form(None),
+    state: Optional[str] = Form(None),
     district: Optional[str] = Form(None),
+    consultation_fee_inr: int = Form(0),
     languages: str = Form("hi,en"),
     bio: Optional[str] = Form(None),
     certificate: Optional[UploadFile] = File(None),
@@ -280,7 +292,9 @@ async def register_expert(
         certificate_filename=cert_fname,
         photo_filename=photo_fname,
         languages=languages.strip(),
+        state=(state or "").strip()[:80] or None,
         district=(district or "").strip() or None,
+        consultation_fee_inr=max(0, min(50000, int(consultation_fee_inr or 0))),
         bio=(bio or "").strip() or None,
         is_verified=False,
         verification_status="pending",
@@ -515,12 +529,19 @@ async def accept_consultation(cid: int, user: User = Depends(require_expert), db
     if not ep or not ep.is_verified or ep.verification_status != "approved":
         raise HTTPException(status_code=403, detail="Only verified experts can accept consultations.")
 
+    existing = db.query(ExpertConsultation).filter(ExpertConsultation.id == cid).first()
+    if not existing:
+        raise HTTPException(status_code=404, detail="Consultation not found.")
+    # Enforce payment gate server-side — unpaid paid consultations CANNOT be accepted!
+    if int(existing.total_payable_inr or 0) > 0 and existing.payment_status != "paid":
+        raise HTTPException(status_code=402, detail="Payment is required before accepting this consultation.")
+
     # Atomic conditional UPDATE prevents race condition where two experts accept simultaneously
     updated = (
         db.query(ExpertConsultation)
         .filter(
             ExpertConsultation.id == cid,
-            ExpertConsultation.status.in_(["requested", "waiting"]),
+            ExpertConsultation.status.in_(["requested", "waiting", "payment_successful"]),
             or_(ExpertConsultation.expert_id.is_(None), ExpertConsultation.expert_id == ep.id),
         )
         .update({"expert_id": ep.id, "status": "active"}, synchronize_session=False)
@@ -606,6 +627,18 @@ def submit_feedback(cid: int, payload: FeedbackPayload, user: User = Depends(get
         raise HTTPException(status_code=403, detail="Only the assigned farmer can submit feedback.")
     c.farmer_rating = payload.rating
     c.farmer_feedback = (payload.feedback or "").strip() or None
+    existing_rev = db.query(ConsultationReview).filter(ConsultationReview.consultation_id == cid).first()
+    if existing_rev:
+        existing_rev.rating = payload.rating
+        existing_rev.review_text = c.farmer_feedback
+    else:
+        db.add(ConsultationReview(
+            consultation_id=cid,
+            farmer_user_id=user.id,
+            expert_id=c.expert_id,
+            rating=payload.rating,
+            review_text=c.farmer_feedback,
+        ))
     db.commit()
     return {"id": cid, "rating": c.farmer_rating, "feedback": c.farmer_feedback}
 
@@ -640,8 +673,10 @@ async def send_consultation_message(
         raise HTTPException(status_code=404, detail="Consultation not found.")
     if not _can_access_consultation(c, user, db):
         raise HTTPException(status_code=403, detail="Unauthorized to send messages in this consultation.")
-    if c.status in {"completed", "cancelled", "rejected"}:
+    if c.status in {"completed", "cancelled", "rejected", "refund_pending", "refunded"}:
         raise HTTPException(status_code=409, detail="This consultation is closed.")
+    if int(c.total_payable_inr or 0) > 0 and c.payment_status != "paid" and user.role != "admin":
+        raise HTTPException(status_code=402, detail="Complete consultation payment before sending messages.")
 
     clean_type = msg_type if msg_type in {"text", "image", "pdf", "voice"} else "text"
     att_fname = None
@@ -786,6 +821,13 @@ async def websocket_chat(ws: WebSocket, consultation_id: int, token: str = Query
                 await ws_manager.broadcast_chat(consultation_id, {"event": "seen", "seen_by": user.id, "seen_at": now.isoformat()})
 
             elif ev == "message":
+                c_live = db.query(ExpertConsultation).filter(ExpertConsultation.id == consultation_id).first()
+                if not c_live or c_live.status in {"completed", "cancelled", "rejected", "refund_pending", "refunded"}:
+                    await ws.send_json({"event": "error", "detail": "This consultation is closed."})
+                    continue
+                if int(c_live.total_payable_inr or 0) > 0 and c_live.payment_status != "paid" and user.role != "admin":
+                    await ws.send_json({"event": "error", "detail": "Complete consultation payment before chatting."})
+                    continue
                 content = str(data.get("content") or "").strip()[:3000]
                 if not content:
                     continue

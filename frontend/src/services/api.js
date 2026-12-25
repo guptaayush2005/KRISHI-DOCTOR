@@ -409,4 +409,22 @@ export const api = {
   adminUpdateChatReport: (reportId, status) =>
     request(`/api/admin/chat-reports/${reportId}?status=${encodeURIComponent(status)}`, { method: 'PATCH' }),
   adminRealtimeStatus: () => request('/api/admin/realtime/status'),
+
+  // Paid Consultation, Profile/Fee, Earnings & Admin Commissions/Payments
+  paymentConfig: () => request('/api/payments/config'),
+  expertUpdateProfile: (payload) =>
+    request('/api/experts/me/profile', { method: 'PUT', body: JSON.stringify(payload) }),
+  expertEarnings: () => request('/api/experts/me/earnings'),
+  bookPaidConsultation: (formData) =>
+    request('/api/consultations/book', { method: 'POST', body: formData }),
+  verifyConsultationPayment: (id, payload) =>
+    request(`/api/consultations/${id}/verify-payment`, { method: 'POST', body: JSON.stringify(payload) }),
+  failConsultationPayment: (id, payload) =>
+    request(`/api/consultations/${id}/payment-failed`, { method: 'POST', body: JSON.stringify(payload) }),
+  adminGetCommissions: () => request('/api/admin/commissions'),
+  adminUpdateCommissions: (payload) =>
+    request('/api/admin/commissions', { method: 'PUT', body: JSON.stringify(payload) }),
+  adminListPayments: () => request('/api/admin/payments'),
+  adminRefundConsultation: (cid, action = 'refund_pending') =>
+    request(`/api/consultations/${cid}/refund?action=${encodeURIComponent(action)}`, { method: 'POST' }),
 };

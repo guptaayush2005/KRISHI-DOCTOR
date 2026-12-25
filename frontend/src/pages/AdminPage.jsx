@@ -41,6 +41,9 @@ export default function AdminPage() {
   const [experts, setExperts] = useState([]);
   const [rtStatus, setRtStatus] = useState(null);
   const [chatReports, setChatReports] = useState([]);
+  const [commForm, setCommForm] = useState({ commission_percent: '10', fixed_fee_inr: '0' });
+  const [commNotice, setCommNotice] = useState('');
+  const [payData, setPayData] = useState({ count: 0, total_paid_gross_inr: 0, total_platform_earnings_inr: 0, payments: [] });
   const [bcForm, setBcForm] = useState({ notif_type: 'announcement', title: '', message: '' });
   const [bcNotice, setBcNotice] = useState('');
   const [expForm, setExpForm] = useState({ name: '', qualification: '', specialization: '', district: '' });
@@ -52,7 +55,7 @@ export default function AdminPage() {
     setLoading(true);
     setError('');
     try {
-      const [ov, an, us, sc, ex, rt, cr] = await Promise.all([
+      const [ov, an, us, sc, ex, rt, cr, cm, pd] = await Promise.all([
         api.adminOverview(language),
         api.adminAnalytics({ startDate, endDate, lang: language }),
         api.adminUsers(userSearch.trim()),
@@ -60,6 +63,8 @@ export default function AdminPage() {
         api.adminExpertApplications().catch(() => ({ experts: [] })),
         api.adminRealtimeStatus().catch(() => null),
         api.adminChatReports().catch(() => ({ reports: [] })),
+        api.adminGetCommissions().catch(() => null),
+        api.adminListPayments().catch(() => ({ count: 0, total_paid_gross_inr: 0, total_platform_earnings_inr: 0, payments: [] })),
       ]);
       setOverview(ov);
       setAnalytics(an);
@@ -68,6 +73,8 @@ export default function AdminPage() {
       setExperts(ex.experts || []);
       setRtStatus(rt);
       setChatReports(cr.reports || []);
+      if (cm) setCommForm({ commission_percent: String(cm.commission_percent ?? 10), fixed_fee_inr: String(cm.fixed_fee_inr ?? 0) });
+      if (pd) setPayData(pd);
     } catch (err) {
       setError(err.message || 'Admin access denied or unavailable.');
     } finally {
@@ -373,18 +380,19 @@ export default function AdminPage() {
             {experts.length > 0 && (
               <div className="table-scroll" style={{ marginTop: 14 }}>
                 <table className="data-table">
-                  <thead><tr><th>Name</th><th>Qualification</th><th>Specialization</th><th>Status</th><th>Action</th></tr></thead>
+                  <thead><tr><th>Name</th><th>Qualification</th><th>Specialization</th><th>Fee</th><th>Status</th><th>Action</th></tr></thead>
                   <tbody>
                     {experts.map((ex) => (
                       <tr key={ex.id}>
-                        <td><strong>{ex.name}</strong></td>
+                        <td><strong>{ex.name}</strong><div style={{ fontSize: '0.76rem', color: 'var(--color-text-muted)' }}>{[ex.district, ex.state].filter(Boolean).join(', ')}</div></td>
                         <td>{ex.qualification}</td>
                         <td>{ex.specialization}</td>
-                        <td><span className={`badge ${ex.is_verified ? 'badge-healthy' : 'badge-warning'}`}>{ex.is_verified ? 'Verified' : 'Pending'}</span></td>
+                        <td>{ex.consultation_fee_inr > 0 ? `₹${ex.consultation_fee_inr}` : 'Free'}</td>
+                        <td><span className={`badge ${ex.verification_status === 'approved' ? 'badge-healthy' : ex.verification_status === 'rejected' || ex.verification_status === 'suspended' ? 'badge-diseased' : 'badge-warning'}`}>{ex.verification_status || (ex.is_verified ? 'approved' : 'pending')}</span></td>
                         <td>
                           <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap' }}>
                             <button type="button" className="btn btn-secondary btn-sm" onClick={() => api.adminReviewExpert(ex.id, { action: 'approved' }).then(loadAll)}>Approve</button>
-                            <button type="button" className="btn btn-outline btn-sm" onClick={() => api.adminReviewExpert(ex.id, { action: 'more_docs_needed', notes: 'Upload degree certificate' }).then(loadAll)}>Req Docs</button>
+                            <button type="button" className="btn btn-outline btn-sm" onClick={() => api.adminReviewExpert(ex.id, { action: 'rejected' }).then(loadAll)}>Reject</button>
                             <button type="button" className="btn btn-danger btn-sm" onClick={() => api.adminReviewExpert(ex.id, { action: 'suspended' }).then(loadAll)}>Suspend</button>
                           </div>
                         </td>
@@ -395,6 +403,69 @@ export default function AdminPage() {
               </div>
             )}
           </form>
+
+          <form
+            className="card"
+            onSubmit={async (e) => {
+              e.preventDefault();
+              setCommNotice('');
+              await api.adminUpdateCommissions({
+                commission_percent: Number(commForm.commission_percent || 0),
+                fixed_fee_inr: Number(commForm.fixed_fee_inr || 0),
+              });
+              setCommNotice('Platform commission updated.');
+              loadAll();
+            }}
+          >
+            <h2 style={{ margin: '0 0 12px', color: 'var(--color-primary)', fontSize: '1.08rem' }}>Platform Commission Settings</h2>
+            {commNotice && <div className="alert alert-success" style={{ marginBottom: 12 }}>{commNotice}</div>}
+            <div className="grid-3">
+              <div className="field"><label>Commission (%)</label><input className="input" type="number" step="0.5" min="0" max="50" value={commForm.commission_percent} onChange={(e) => setCommForm({ ...commForm, commission_percent: e.target.value })} /></div>
+              <div className="field"><label>Fixed Fee (₹)</label><input className="input" type="number" min="0" max="500" value={commForm.fixed_fee_inr} onChange={(e) => setCommForm({ ...commForm, fixed_fee_inr: e.target.value })} /></div>
+              <div style={{ display: 'flex', alignItems: 'flex-end', paddingBottom: 14 }}>
+                <button type="submit" className="btn btn-primary btn-sm">Save Commission</button>
+              </div>
+            </div>
+          </form>
+
+          <div className="card">
+            <h2 style={{ margin: '0 0 12px', color: 'var(--color-primary)', fontSize: '1.08rem' }}>Paid Consultation Records</h2>
+            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 12 }}>
+              <span className="badge badge-info">Transactions: {payData.count}</span>
+              <span className="badge badge-healthy">Total Paid Gross: ₹{payData.total_paid_gross_inr}</span>
+              <span className="badge badge-warning">Platform Earnings: ₹{payData.total_platform_earnings_inr}</span>
+            </div>
+            <div className="table-scroll">
+              <table className="data-table">
+                <thead><tr><th>ID</th><th>Consult</th><th>Farmer</th><th>Expert</th><th>Total</th><th>Platform</th><th>Provider</th><th>Status</th><th>Action</th></tr></thead>
+                <tbody>
+                  {(payData.payments || []).map((p) => (
+                    <tr key={p.id}>
+                      <td>#{p.id}</td>
+                      <td>#{p.consultation_id}</td>
+                      <td>{p.farmer_name}</td>
+                      <td>{p.expert_name || '-'}</td>
+                      <td><strong>₹{p.amount_inr}</strong></td>
+                      <td>₹{p.platform_fee_inr}</td>
+                      <td>{p.provider}</td>
+                      <td><span className={`badge ${p.status === 'paid' ? 'badge-healthy' : p.status === 'failed' ? 'badge-diseased' : 'badge-warning'}`}>{p.status}</span></td>
+                      <td>
+                        {p.status === 'paid' && (
+                          <button type="button" className="btn btn-outline btn-sm" onClick={() => api.adminRefundConsultation(p.consultation_id, 'refund_pending').then(loadAll)}>Mark Refund Pending</button>
+                        )}
+                        {p.status === 'refund_pending' && (
+                          <button type="button" className="btn btn-secondary btn-sm" onClick={() => api.adminRefundConsultation(p.consultation_id, 'refunded').then(loadAll)}>Mark Refunded</button>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                  {!payData.payments?.length && (
+                    <tr><td colSpan={9} style={{ color: 'var(--color-text-muted)' }}>No payment records yet.</td></tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
 
           <form
             className="card"

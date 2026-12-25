@@ -1,9 +1,23 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Bookmark, BookmarkCheck, GraduationCap, MessageSquare, ShieldCheck } from 'lucide-react';
+import { AlertCircle, Bookmark, BookmarkCheck, CheckCircle2, GraduationCap, IndianRupee, MessageSquare, ShieldCheck } from 'lucide-react';
 import { api, resolveMediaUrl } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
+
+const STATUS_LABELS = {
+  pending_payment: 'Pending Payment',
+  payment_successful: 'Payment Successful',
+  requested: 'Waiting for Expert',
+  waiting: 'Waiting for Expert',
+  accepted: 'Accepted',
+  rejected: 'Rejected',
+  active: 'Active',
+  completed: 'Completed',
+  cancelled: 'Cancelled',
+  refund_pending: 'Refund Pending',
+  refunded: 'Refunded',
+};
 
 export default function LiveConsultPage() {
   const { user } = useAuth();
@@ -14,12 +28,15 @@ export default function LiveConsultPage() {
   const [tab, setTab] = useState('experts');
   const [experts, setExperts] = useState([]);
   const [consults, setConsults] = useState([]);
+  const [payConfig, setPayConfig] = useState(null);
   const [filterAvail, setFilterAvail] = useState('');
   const [selectedExpert, setSelectedExpert] = useState(null);
   const [cropName, setCropName] = useState('');
   const [question, setQuestion] = useState('');
   const [photo, setPhoto] = useState(null);
+  const [pendingBooking, setPendingBooking] = useState(null);
   const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
 
   const loadExperts = () =>
@@ -31,6 +48,10 @@ export default function LiveConsultPage() {
   };
 
   useEffect(() => {
+    api.paymentConfig().then(setPayConfig).catch(() => {});
+  }, []);
+
+  useEffect(() => {
     loadExperts();
     const timer = setInterval(loadExperts, 20000);
     return () => clearInterval(timer);
@@ -40,7 +61,16 @@ export default function LiveConsultPage() {
     loadConsults();
   }, [user]);
 
-  const handleRequest = async (e) => {
+  const computePreviewFee = (fee) => {
+    const f = Number(fee || 0);
+    if (f <= 0) return { fee: 0, platform: 0, total: 0 };
+    const pct = Number(payConfig?.commission_percent ?? 10);
+    const fixed = Number(payConfig?.fixed_fee_inr ?? 0);
+    const platform = Math.round(f * (pct / 100)) + fixed;
+    return { fee: f, platform, total: f + platform };
+  };
+
+  const handleBook = async (e) => {
     e.preventDefault();
     if (!user) {
       navigate('/auth');
@@ -48,14 +78,26 @@ export default function LiveConsultPage() {
     }
     setBusy(true);
     setError('');
+    setNotice('');
     try {
       const fd = new FormData();
       fd.append('crop_name', cropName);
       fd.append('question', question);
-      if (selectedExpert?.id) fd.append('expert_id', String(selectedExpert.id));
       if (photo) fd.append('file', photo);
-      const created = await api.createLiveConsultation(fd);
-      navigate(`/chat/${created.id}`);
+
+      if (selectedExpert?.id) {
+        fd.append('expert_id', String(selectedExpert.id));
+        const res = await api.bookPaidConsultation(fd);
+        if (res.payment && res.consultation?.total_payable_inr > 0) {
+          setPendingBooking(res);
+          setNotice('Booking created! Review the fee breakdown below to complete payment.');
+        } else {
+          navigate(`/chat/${res.consultation.id}`);
+        }
+      } else {
+        const created = await api.createLiveConsultation(fd);
+        navigate(`/chat/${created.id}`);
+      }
     } catch (err) {
       setError(err.message);
     } finally {
@@ -63,31 +105,114 @@ export default function LiveConsultPage() {
     }
   };
 
+  const handleConfirmSandboxPayment = async () => {
+    if (!pendingBooking?.payment || !pendingBooking?.consultation) return;
+    setBusy(true);
+    setError('');
+    try {
+      const fakeTxn = `sbx_pay_${Date.now()}`;
+      const res = await api.verifyConsultationPayment(pendingBooking.consultation.id, {
+        order_id: pendingBooking.payment.order_id,
+        payment_id: fakeTxn,
+        sandbox_simulate: true,
+      });
+      setPendingBooking(null);
+      setNotice('Payment verified (Sandbox). Request sent to the expert!');
+      loadConsults();
+      navigate(`/chat/${res.consultation.id}`);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleFailSandboxPayment = async () => {
+    if (!pendingBooking?.payment || !pendingBooking?.consultation) return;
+    setBusy(true);
+    setError('');
+    try {
+      await api.failConsultationPayment(pendingBooking.consultation.id, {
+        order_id: pendingBooking.payment.order_id,
+        reason: 'Cancelled by farmer in sandbox test',
+      });
+      setError('Payment marked failed. You can retry booking safely.');
+      setPendingBooking(null);
+      loadConsults();
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const preview = computePreviewFee(selectedExpert?.consultation_fee_inr);
+
   return (
     <div className="container section">
       <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 12, marginBottom: 22 }}>
         <div>
-          <span className="section-eyebrow"><ShieldCheck size={14} /> Live Agricultural Expert Network</span>
+          <span className="section-eyebrow"><ShieldCheck size={14} /> {hi ? 'सत्यापित विशेषज्ञ नेटवर्क' : 'Verified Expert Network'}</span>
           <h1 className="section-title" style={{ textAlign: 'left', margin: 0 }}>
-            {hi ? 'लाइव कृषि विशेषज्ञ परामर्श' : 'Live Expert Consultation'}
+            {hi ? 'कृषि विशेषज्ञ से बात करें' : 'Talk to Agriculture Expert'}
           </h1>
         </div>
         <Link to="/expert/auth" className="btn btn-outline btn-sm">
           <GraduationCap size={16} />
-          <span>{hi ? 'विशेषज्ञ लॉगिन / पंजीकरण' : 'Expert Login / Apply'}</span>
+          <span>{hi ? 'विशेषज्ञ पंजीकरण / लॉगिन' : 'Register / Login as Expert'}</span>
         </Link>
       </div>
+
+      {payConfig && !payConfig.live_payments_active && (
+        <div className="alert alert-info" style={{ marginBottom: 16 }}>
+          <AlertCircle size={18} style={{ flexShrink: 0 }} />
+          <span>{payConfig.notice}</span>
+        </div>
+      )}
 
       <div className="tabs" style={{ maxWidth: 440, marginBottom: 20 }}>
         <button type="button" className={`tab-btn${tab === 'experts' ? ' active' : ''}`} onClick={() => setTab('experts')}>
           {hi ? 'विशेषज्ञ खोजें' : 'Find Experts'} ({experts.length})
         </button>
         <button type="button" className={`tab-btn${tab === 'chats' ? ' active' : ''}`} onClick={() => setTab('chats')}>
-          {hi ? 'मेरी बातचीत' : 'My Chats'} ({consults.length})
+          {hi ? 'मेरी बातचीत' : 'My Consultations'} ({consults.length})
         </button>
       </div>
 
+      {notice && <div className="alert alert-success" style={{ marginBottom: 14 }}><CheckCircle2 size={18} /><span>{notice}</span></div>}
       {error && <div className="alert alert-danger" style={{ marginBottom: 14 }}>{error}</div>}
+
+      {pendingBooking && (
+        <div className="card" style={{ marginBottom: 20, border: '2px solid var(--color-primary)', background: '#f0fdf4' }}>
+          <h2 style={{ margin: '0 0 10px', color: 'var(--color-primary)', display: 'flex', alignItems: 'center', gap: 8 }}>
+            <IndianRupee size={20} /> Complete Consultation Payment
+          </h2>
+          <div style={{ display: 'grid', gap: 6, fontSize: '0.94rem', marginBottom: 14 }}>
+            <div>Expert Fee: <strong>₹{pendingBooking.fee_breakdown.consultation_fee_inr}</strong></div>
+            <div>Platform Charge ({pendingBooking.payment.commission_percent}%): <strong>₹{pendingBooking.fee_breakdown.platform_fee_inr}</strong></div>
+            <div style={{ fontSize: '1.1rem', color: 'var(--color-primary)' }}>
+              Total Payable: <strong>₹{pendingBooking.fee_breakdown.total_payable_inr}</strong>
+            </div>
+            <div style={{ fontSize: '0.78rem', color: 'var(--color-text-muted)' }}>
+              Order ID: {pendingBooking.payment.order_id} • Provider: {pendingBooking.payment.provider} ({pendingBooking.payment.mode})
+            </div>
+          </div>
+          {pendingBooking.payment.provider === 'sandbox' ? (
+            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+              <button type="button" className="btn btn-primary" disabled={busy} onClick={handleConfirmSandboxPayment}>
+                {busy ? 'Verifying...' : 'Confirm Test Payment (Sandbox)'}
+              </button>
+              <button type="button" className="btn btn-danger btn-sm" disabled={busy} onClick={handleFailSandboxPayment}>
+                Simulate Payment Failure
+              </button>
+            </div>
+          ) : (
+            <p style={{ margin: 0, fontSize: '0.86rem', color: 'var(--color-text-secondary)' }}>
+              Live Razorpay checkout order created ({pendingBooking.payment.order_id}). Complete payment securely and verify on backend.
+            </p>
+          )}
+        </div>
+      )}
 
       {tab === 'experts' && (
         <div style={{ display: 'grid', gap: 20 }}>
@@ -103,8 +228,8 @@ export default function LiveConsultPage() {
             <div className="card">
               <p style={{ margin: 0, color: 'var(--color-text-secondary)' }}>
                 {hi
-                  ? 'अभी कोई सत्यापित विशेषज्ञ ऑनलाइन नहीं है। हम नकली प्रोफाइल नहीं दिखाते — आप नीचे अपना प्रश्न छोड़ सकते हैं।'
-                  : 'No verified experts are currently available for this filter. You can submit a question below for the next available verified expert.'}
+                  ? 'अभी कोई सत्यापित विशेषज्ञ उपलब्ध नहीं है। हम नकली प्रोफाइल नहीं दिखाते — आप नीचे अपना प्रश्न छोड़ सकते हैं।'
+                  : 'No approved experts are currently available for this filter. We never display fake expert profiles.'}
               </p>
             </div>
           ) : (
@@ -134,10 +259,13 @@ export default function LiveConsultPage() {
                       </button>
                     )}
                   </div>
-                  <span className="badge badge-healthy" style={{ alignSelf: 'flex-start' }}>✓ Verified</span>
+                  <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                    <span className="badge badge-healthy">✓ Approved</span>
+                    <span className="badge badge-info">{ex.consultation_fee_inr > 0 ? `Fee: ₹${ex.consultation_fee_inr}` : 'Free'}</span>
+                  </div>
                   <div style={{ fontSize: '0.86rem', fontWeight: 600 }}>{ex.qualification}</div>
                   <div style={{ fontSize: '0.84rem', color: 'var(--color-text-secondary)' }}>{ex.specialization} • {ex.experience_years} yrs</div>
-                  <div style={{ fontSize: '0.78rem', color: 'var(--color-text-muted)' }}>Languages: {ex.languages}</div>
+                  {(ex.district || ex.state) && <div style={{ fontSize: '0.78rem', color: 'var(--color-text-muted)' }}>{[ex.district, ex.state].filter(Boolean).join(', ')}</div>}
                   <button
                     type="button"
                     className="btn btn-primary btn-sm"
@@ -148,29 +276,38 @@ export default function LiveConsultPage() {
                     }}
                   >
                     <MessageSquare size={15} />
-                    <span>{ex.availability_status === 'online' ? (hi ? 'लाइव चैट शुरू करें' : 'Start Live Chat') : (hi ? 'सवाल भेजें' : 'Send Request')}</span>
+                    <span>{hi ? 'परामर्श बुक करें' : 'Book Consultation'}</span>
                   </button>
                 </div>
               ))}
             </div>
           )}
 
-          <form id="consult-request-form" onSubmit={handleRequest} className="card">
+          <form id="consult-request-form" onSubmit={handleBook} className="card">
             <h2 style={{ margin: '0 0 12px', color: 'var(--color-primary)' }}>
-              {selectedExpert ? `Request Consultation with ${selectedExpert.name}` : (hi ? 'परामर्श अनुरोध भेजें' : 'Request Expert Consultation')}
+              {selectedExpert ? `Book Consultation with ${selectedExpert.name}` : (hi ? 'परामर्श अनुरोध भेजें' : 'Request Expert Consultation')}
             </h2>
             {selectedExpert && (
-              <button type="button" className="btn btn-ghost btn-sm" style={{ marginBottom: 10 }} onClick={() => setSelectedExpert(null)}>
-                Clear selected expert (route to any available expert)
-              </button>
+              <div style={{ marginBottom: 14, padding: 12, borderRadius: 12, background: '#f0fdf4', border: '1px solid #bbf7d0', fontSize: '0.88rem' }}>
+                <div><strong>Consultation Fee:</strong> ₹{preview.fee}</div>
+                {preview.fee > 0 && (
+                  <>
+                    <div><strong>Platform Charge ({payConfig?.commission_percent ?? 10}%):</strong> ₹{preview.platform}</div>
+                    <div style={{ fontSize: '1rem', color: 'var(--color-primary)', marginTop: 4 }}><strong>Final Payable Amount: ₹{preview.total}</strong></div>
+                  </>
+                )}
+                <button type="button" className="btn btn-ghost btn-sm" style={{ marginTop: 6, paddingLeft: 0 }} onClick={() => setSelectedExpert(null)}>
+                  Change / clear selected expert
+                </button>
+              </div>
             )}
             <div className="grid-2">
               <div className="field"><label>Crop Name *</label><input className="input" required value={cropName} onChange={(e) => setCropName(e.target.value)} /></div>
               <div className="field"><label>Crop Photograph (optional)</label><input className="input" type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => setPhoto(e.target.files?.[0] || null)} /></div>
             </div>
-            <div className="field"><label>Question *</label><textarea className="textarea" required value={question} onChange={(e) => setQuestion(e.target.value)} /></div>
+            <div className="field"><label>Describe Your Crop Problem *</label><textarea className="textarea" required value={question} onChange={(e) => setQuestion(e.target.value)} /></div>
             <button type="submit" className="btn btn-primary" disabled={busy}>
-              {user ? (busy ? 'Sending...' : 'Initiate Consultation') : 'Sign In to Start Live Chat'}
+              {user ? (busy ? 'Processing...' : (selectedExpert && preview.total > 0 ? `Book & Pay ₹${preview.total}` : 'Book Consultation')) : 'Sign In to Book Consultation'}
             </button>
           </form>
         </div>
@@ -195,8 +332,9 @@ export default function LiveConsultPage() {
                     {c.expert_name ? `Expert: ${c.expert_name}` : 'Waiting for available expert'} • {c.last_message}
                   </div>
                 </div>
-                <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-                  <span className="badge badge-info">{c.status}</span>
+                <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+                  {c.total_payable_inr > 0 && <span className="badge badge-neutral">₹{c.total_payable_inr} ({c.payment_status})</span>}
+                  <span className="badge badge-info">{STATUS_LABELS[c.status] || c.status}</span>
                   {c.unread_count > 0 && <span className="badge badge-diseased">{c.unread_count}</span>}
                 </div>
               </Link>

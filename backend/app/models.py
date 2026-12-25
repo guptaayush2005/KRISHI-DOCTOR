@@ -281,7 +281,9 @@ class ExpertProfile(Base):
     certificate_filename = Column(String(255), nullable=True)
     photo_filename = Column(String(255), nullable=True)
     languages = Column(String(160), default="hi,en", nullable=False)
+    state = Column(String(80), nullable=True)
     district = Column(String(120), nullable=True)
+    consultation_fee_inr = Column(Integer, default=0, nullable=False)
     bio = Column(Text, nullable=True)
     is_verified = Column(Boolean, default=False, nullable=False, index=True)
     verification_status = Column(String(32), default="pending", nullable=False, index=True)  # pending | approved | rejected | more_docs_needed | suspended
@@ -301,8 +303,15 @@ class ExpertConsultation(Base):
     crop_name = Column(String(120), nullable=False)
     question = Column(Text, nullable=False)
     image_filename = Column(String(255), nullable=True)
-    # requested | waiting | accepted | rejected | active | completed | cancelled
-    status = Column(String(24), default="requested", nullable=False, index=True)
+    # pending_payment | payment_successful | requested | waiting | accepted | rejected | active | completed | cancelled | refund_pending | refunded
+    status = Column(String(28), default="requested", nullable=False, index=True)
+    consultation_fee_inr = Column(Integer, default=0, nullable=False)
+    platform_fee_inr = Column(Integer, default=0, nullable=False)
+    total_payable_inr = Column(Integer, default=0, nullable=False)
+    currency = Column(String(8), default="INR", nullable=False)
+    payment_status = Column(String(28), default="not_required", nullable=False, index=True)  # not_required | pending | paid | failed | refund_pending | refunded
+    razorpay_order_id = Column(String(120), nullable=True, index=True)
+    razorpay_payment_id = Column(String(120), nullable=True, index=True)
     expert_response = Column(Text, nullable=True)
     responded_at = Column(DateTime(timezone=True), nullable=True)
     closed_at = Column(DateTime(timezone=True), nullable=True)
@@ -357,6 +366,69 @@ class VerificationLog(Base):
     admin_user_id = Column(Integer, ForeignKey("users.id"), nullable=True)
     action = Column(String(40), nullable=False)
     notes = Column(Text, nullable=True)
+    created_at = Column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+
+# ============================================================
+# PAID CONSULTATION, QUALIFICATIONS, COMMISSIONS & REVIEWS
+# ============================================================
+
+class ExpertQualification(Base):
+    __tablename__ = "expert_qualifications"
+
+    id = Column(Integer, primary_key=True, index=True)
+    expert_id = Column(Integer, ForeignKey("expert_profiles.id"), nullable=False, index=True)
+    degree = Column(String(160), nullable=False)
+    institution = Column(String(180), nullable=True)
+    year_completed = Column(Integer, nullable=True)
+    document_filename = Column(String(255), nullable=True)
+    created_at = Column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+
+class PlatformCommission(Base):
+    __tablename__ = "platform_commissions"
+
+    id = Column(Integer, primary_key=True, index=True)
+    commission_percent = Column(Float, default=10.0, nullable=False)
+    fixed_fee_inr = Column(Integer, default=0, nullable=False)
+    updated_by_admin_id = Column(Integer, ForeignKey("users.id"), nullable=True)
+    notes = Column(String(240), nullable=True)
+    updated_at = Column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+
+class ConsultationPayment(Base):
+    __tablename__ = "consultation_payments"
+
+    id = Column(Integer, primary_key=True, index=True)
+    consultation_id = Column(Integer, ForeignKey("expert_consultations.id"), nullable=False, index=True)
+    farmer_user_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
+    expert_id = Column(Integer, ForeignKey("expert_profiles.id"), nullable=True, index=True)
+    provider = Column(String(32), default="sandbox", nullable=False)  # razorpay | sandbox
+    idempotency_key = Column(String(120), unique=True, nullable=False, index=True)
+    order_id = Column(String(120), unique=True, nullable=True, index=True)
+    payment_id = Column(String(120), unique=True, nullable=True, index=True)
+    amount_inr = Column(Integer, default=0, nullable=False)
+    platform_fee_inr = Column(Integer, default=0, nullable=False)
+    expert_payout_inr = Column(Integer, default=0, nullable=False)
+    currency = Column(String(8), default="INR", nullable=False)
+    status = Column(String(28), default="created", nullable=False, index=True)  # created | paid | failed | refund_pending | refunded
+    failure_reason = Column(String(255), nullable=True)
+    webhook_verified = Column(Boolean, default=False, nullable=False)
+    raw_event_id = Column(String(120), unique=True, nullable=True, index=True)
+    paid_at = Column(DateTime(timezone=True), nullable=True)
+    refunded_at = Column(DateTime(timezone=True), nullable=True)
+    created_at = Column(DateTime(timezone=True), default=utcnow, nullable=False, index=True)
+
+
+class ConsultationReview(Base):
+    __tablename__ = "consultation_reviews"
+
+    id = Column(Integer, primary_key=True, index=True)
+    consultation_id = Column(Integer, ForeignKey("expert_consultations.id"), unique=True, nullable=False, index=True)
+    farmer_user_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
+    expert_id = Column(Integer, ForeignKey("expert_profiles.id"), nullable=True, index=True)
+    rating = Column(Integer, nullable=False)
+    review_text = Column(Text, nullable=True)
     created_at = Column(DateTime(timezone=True), default=utcnow, nullable=False)
 
 

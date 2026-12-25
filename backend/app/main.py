@@ -57,6 +57,7 @@ from .models import ChatMessage, ContactMessage, Scan, SystemLog, User
 from .pdf_service import generate_scan_pdf
 from .expert_network_routes import router as expert_network_router
 from .govt_seed import ensure_govt_seed
+from .paid_consult_routes import get_or_create_commission, router as paid_consult_router
 from .phase3_routes import router as phase3_router
 from .phase3_services import build_leaf_intelligence
 from .phase6_routes import ensure_seed_articles, router as phase6_router
@@ -86,6 +87,7 @@ async def lifespan(_app: FastAPI):
         with SessionLocal() as seed_db:
             ensure_seed_articles(seed_db)
             ensure_govt_seed(seed_db)
+            get_or_create_commission(seed_db)
     except Exception as exc:
         logger.warning("Seed warning: %s", exc)
     try:
@@ -137,6 +139,10 @@ async def add_security_headers(request: Request, call_next):
     if request.method == "POST":
         if path.startswith("/api/auth/") and not _check_rate_limit(f"auth:{client_ip}", 30, 60):
             return JSONResponse(status_code=429, content={"detail": "Too many authentication requests. Please wait a minute."})
+        if path == "/api/experts/register" and not _check_rate_limit(f"ereg:{client_ip}", 15, 60):
+            return JSONResponse(status_code=429, content={"detail": "Too many expert registration requests. Please wait a minute."})
+        if path == "/api/consultations/book" and not _check_rate_limit(f"book:{client_ip}", 20, 60):
+            return JSONResponse(status_code=429, content={"detail": "Too many booking requests. Please wait a moment."})
         if path == "/api/scan" and not _check_rate_limit(f"scan:{client_ip}", 25, 60):
             return JSONResponse(status_code=429, content={"detail": "Upload rate limit reached. Please wait a moment."})
         if path == "/api/contact" and not _check_rate_limit(f"contact:{client_ip}", 10, 60):
@@ -173,6 +179,7 @@ async def add_security_headers(request: Request, call_next):
 app.include_router(phase3_router)
 app.include_router(phase6_router)
 app.include_router(expert_network_router)
+app.include_router(paid_consult_router)
 
 
 UPLOAD_DIR.mkdir(parents=True, exist_ok=True)

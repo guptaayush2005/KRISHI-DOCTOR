@@ -155,6 +155,9 @@ export default function DashboardPage() {
               <span>{t('btnCompareSelected')}</span>
             </button>
           )}
+          <Link to="/live-experts" className="btn btn-outline">
+            <span>{language !== 'en' ? 'कृषि विशेषज्ञ से बात करें' : 'Talk to Agriculture Expert'}</span>
+          </Link>
           <Link to="/scan" className="btn btn-primary">
             <ScanLine size={18} />
             <span>{t('heroCtaPrimary')}</span>

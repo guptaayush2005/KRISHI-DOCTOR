@@ -111,6 +111,8 @@ def _ensure_phase2_columns():
                 ("availability_status", "VARCHAR(20) NOT NULL DEFAULT 'offline'"),
                 ("last_heartbeat_at", "DATETIME"),
                 ("admin_notes", "TEXT"),
+                ("state", "VARCHAR(80)"),
+                ("consultation_fee_inr", "INTEGER NOT NULL DEFAULT 0"),
             ]:
                 if col_name not in ep_cols:
                     conn.execute(text(f"ALTER TABLE expert_profiles ADD COLUMN {col_name} {col_def}"))
@@ -120,6 +122,13 @@ def _ensure_phase2_columns():
                 ("closed_at", "DATETIME"),
                 ("farmer_rating", "INTEGER"),
                 ("farmer_feedback", "TEXT"),
+                ("consultation_fee_inr", "INTEGER NOT NULL DEFAULT 0"),
+                ("platform_fee_inr", "INTEGER NOT NULL DEFAULT 0"),
+                ("total_payable_inr", "INTEGER NOT NULL DEFAULT 0"),
+                ("currency", "VARCHAR(8) NOT NULL DEFAULT 'INR'"),
+                ("payment_status", "VARCHAR(28) NOT NULL DEFAULT 'not_required'"),
+                ("razorpay_order_id", "VARCHAR(120)"),
+                ("razorpay_payment_id", "VARCHAR(120)"),
             ]:
                 if col_name not in ec_cols:
                     conn.execute(text(f"ALTER TABLE expert_consultations ADD COLUMN {col_name} {col_def}"))

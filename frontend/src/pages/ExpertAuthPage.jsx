@@ -22,7 +22,9 @@ export default function ExpertAuthPage() {
     experience_years: '2',
     organization: '',
     registration_no: '',
+    state: '',
     district: '',
+    consultation_fee_inr: '200',
     languages: 'hi,en',
     bio: '',
   });
@@ -62,7 +64,9 @@ export default function ExpertAuthPage() {
       fd.append('experience_years', form.experience_years || '0');
       if (form.organization) fd.append('organization', form.organization);
       if (form.registration_no) fd.append('registration_no', form.registration_no);
+      if (form.state) fd.append('state', form.state);
       if (form.district) fd.append('district', form.district);
+      fd.append('consultation_fee_inr', form.consultation_fee_inr || '0');
       fd.append('languages', form.languages);
       if (form.bio) fd.append('bio', form.bio);
       if (certificate) fd.append('certificate', certificate);
@@ -122,12 +126,14 @@ export default function ExpertAuthPage() {
               <div className="field"><label>Experience (Years)</label><input className="input" type="number" min="0" max="70" value={form.experience_years} onChange={(e) => setForm({ ...form, experience_years: e.target.value })} /></div>
               <div className="field"><label>Organization / KVK</label><input className="input" value={form.organization} onChange={(e) => setForm({ ...form, organization: e.target.value })} /></div>
               <div className="field"><label>Registration No. (optional)</label><input className="input" value={form.registration_no} onChange={(e) => setForm({ ...form, registration_no: e.target.value })} /></div>
-              <div className="field"><label>District / State</label><input className="input" value={form.district} onChange={(e) => setForm({ ...form, district: e.target.value })} /></div>
+              <div className="field"><label>State *</label><input className="input" required placeholder="e.g., Uttar Pradesh" value={form.state} onChange={(e) => setForm({ ...form, state: e.target.value })} /></div>
+              <div className="field"><label>District *</label><input className="input" required placeholder="e.g., Lucknow" value={form.district} onChange={(e) => setForm({ ...form, district: e.target.value })} /></div>
+              <div className="field"><label>Consultation Fee (₹, 0 = Free)</label><input className="input" type="number" min="0" max="50000" value={form.consultation_fee_inr} onChange={(e) => setForm({ ...form, consultation_fee_inr: e.target.value })} /></div>
               <div className="field"><label>Languages Supported</label><input className="input" value={form.languages} onChange={(e) => setForm({ ...form, languages: e.target.value })} /></div>
               <div className="field"><label>Profile Photograph</label><input className="input" type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => setPhoto(e.target.files?.[0] || null)} /></div>
             </div>
             <div className="field"><label>Degree / Verification Certificate (PDF or Image)</label><input className="input" type="file" accept=".pdf,image/jpeg,image/png,image/webp" onChange={(e) => setCertificate(e.target.files?.[0] || null)} /></div>
-            <div className="field"><label>Short Bio</label><textarea className="textarea" value={form.bio} onChange={(e) => setForm({ ...form, bio: e.target.value })} /></div>
+            <div className="field"><label>Short Introduction</label><textarea className="textarea" placeholder="Brief intro about your crops, expertise & experience" value={form.bio} onChange={(e) => setForm({ ...form, bio: e.target.value })} /></div>
             <div className="alert alert-info" style={{ marginBottom: 14 }}>
               <ShieldCheck size={18} style={{ flexShrink: 0 }} />
               <span>Your application starts as <strong>Pending Verification</strong>. An administrator reviews credentials before enabling Online live chat.</span>

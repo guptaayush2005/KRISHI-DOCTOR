@@ -43,6 +43,16 @@ GOOGLE_CLIENT_ID = os.getenv("GOOGLE_CLIENT_ID", "").strip()
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "").strip()
 GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-2.5-flash").strip()
 
+# Paid Consultation & Payment Gateway Config (kept strictly backend-only)
+# PAYMENTS_MODE: "sandbox" (default safe test mode), "live" (requires verified merchant keys), or "disabled"
+PAYMENTS_MODE = os.getenv("PAYMENTS_MODE", "sandbox").strip().lower()
+if PAYMENTS_MODE not in {"sandbox", "live", "disabled"}:
+    PAYMENTS_MODE = "sandbox"
+RAZORPAY_KEY_ID = os.getenv("RAZORPAY_KEY_ID", "").strip()
+RAZORPAY_KEY_SECRET = os.getenv("RAZORPAY_KEY_SECRET", "").strip()
+RAZORPAY_WEBHOOK_SECRET = os.getenv("RAZORPAY_WEBHOOK_SECRET", "").strip()
+DEFAULT_COMMISSION_PERCENT = float(os.getenv("DEFAULT_COMMISSION_PERCENT", "10.0"))
+
 SUPPORTED_LANGUAGES = [
     {"code": "hi", "name": "Hindi", "native_name": "हिन्दी", "script": "Devanagari"},
     {"code": "en", "name": "English", "native_name": "English", "script": "Latin"},
