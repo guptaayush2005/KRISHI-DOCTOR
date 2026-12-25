@@ -92,6 +92,34 @@ body {
   overflow-x: clip;
 }
 
+/* Clean RTL mirroring for Arabic (dir="rtl") */
+[dir="rtl"] body {
+  text-align: right;
+  font-family: 'Segoe UI', Tahoma, 'Noto Sans Arabic', var(--font-sans);
+}
+[dir="rtl"] .hero-trust-item,
+[dir="rtl"] .brand,
+[dir="rtl"] .nav-actions,
+[dir="rtl"] .alert {
+  direction: rtl;
+}
+[dir="rtl"] .lang-select {
+  padding: 6px 26px 6px 24px;
+}
+[dir="rtl"] .lang-select-icon {
+  left: auto;
+  right: 8px;
+}
+[dir="rtl"] .lang-select-chevron {
+  right: auto;
+  left: 7px;
+}
+[dir="rtl"] .brand-name {
+  direction: ltr;
+  unicode-bidi: isolate;
+  text-align: left;
+}
+
 img {
   max-width: 100%;
   display: block;

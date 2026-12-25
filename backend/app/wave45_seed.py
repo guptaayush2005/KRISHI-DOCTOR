@@ -56,6 +56,17 @@ WAVE4_DATASETS = [
         "attribution_text": "Mendeley Data DOI: 10.17632/34gb2gr7p2.1.",
         "verified_at": "2026-12-26",
     },
+    {
+        "dataset_key": "onion_cold_mendeley",
+        "name": "Onion Leaf Disease Dataset (COLD — Data in Brief 2024)",
+        "focus": "Field-captured Karnataka images validated by plant pathologist: Purple Blotch, Stemphylium, Colletotrichum, IYSV, Healthy",
+        "approx_scale": "High-res natural field images (5 classes)",
+        "official_url": "https://doi.org/10.17632/7nxxn4gj5s.3",
+        "license_name": "CC BY 4.0 / verify export bundle license",
+        "commercial_allowed": True,
+        "attribution_text": "Aishwarya & Reddy (2024), Data in Brief 54:110524 (DOI: 10.1016/j.dib.2024.110524). Confirm CC BY 4.0 vs NC before commercial release.",
+        "verified_at": "2026-12-26",
+    },
 ]
 
 NUTRIENTS = [

@@ -11,6 +11,9 @@ export const SUPPORTED_LANGUAGES = [
   { code: 'kn', name: 'Kannada', native: 'ಕನ್ನಡ' },
   { code: 'ml', name: 'Malayalam', native: 'മലയാളം' },
   { code: 'or', name: 'Odia', native: 'ଓଡ଼ିଆ' },
+  { code: 'es', name: 'Spanish', native: 'Español' },
+  { code: 'fr', name: 'French', native: 'Français' },
+  { code: 'ar', name: 'Arabic', native: 'العربية', dir: 'rtl' },
 ];
 
 export const CORE_TRANSLATIONS = {

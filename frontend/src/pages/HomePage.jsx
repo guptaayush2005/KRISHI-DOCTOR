@@ -21,9 +21,29 @@ import WeatherWidget from '../components/WeatherWidget';
 
 export default function HomePage() {
   const { t, language } = useLanguage();
-  const hi = language !== 'en';
+  const hi = language === 'hi' || language === 'bho';
   const showApkDownload = !isNativeApp();
   const apkUrl = '/downloads/krishi-doctor.apk';
+  const mandiBtnLabel =
+    language === 'ar'
+      ? 'أسعار السوق والبرامج الحكومية'
+      : language === 'es'
+      ? 'Precios de mercado y programas'
+      : language === 'fr'
+      ? 'Prix du marché et programmes'
+      : hi
+      ? 'लाइव मंडी भाव और नई योजनाएं'
+      : 'Live Mandi Rates & Schemes';
+  const apkBtnLabel =
+    language === 'ar'
+      ? 'تحميل تطبيق أندرويد'
+      : language === 'es'
+      ? 'Descargar app Android'
+      : language === 'fr'
+      ? 'Télécharger l’app Android'
+      : hi
+      ? 'Android App डाउनलोड करें'
+      : 'Download Android App';
 
   const features = [
     { icon: Cpu, title: t('feat1Title'), desc: t('feat1Desc'), box: '' },
@@ -62,7 +82,7 @@ export default function HomePage() {
                 {t('heroCtaSecondary')}
               </a>
               <Link to="/mandi" className="btn btn-secondary btn-lg">
-                <span>{hi ? 'लाइव मंडी भाव और नई योजनाएं' : 'Live Mandi Rates & Schemes'}</span>
+                <span>{mandiBtnLabel}</span>
               </Link>
               {showApkDownload && (
                 <a
@@ -72,7 +92,7 @@ export default function HomePage() {
                   style={{ borderColor: 'var(--color-primary)', color: 'var(--color-primary)' }}
                 >
                   <Download size={18} />
-                  <span>{hi ? 'Android App डाउनलोड करें' : 'Download Android App'}</span>
+                  <span>{apkBtnLabel}</span>
                 </a>
               )}
             </div>

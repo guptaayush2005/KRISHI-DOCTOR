@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import { CORE_TRANSLATIONS, SUPPORTED_LANGUAGES } from '../i18n/translations';
 import { REGIONAL_TRANSLATIONS } from '../i18n/regional';
+import { GLOBAL_TRANSLATIONS } from '../i18n/global_langs';
 
 const STORAGE_KEY = 'krishi_doctor_lang';
 
@@ -21,6 +22,7 @@ export function LanguageProvider({ children }) {
 
   useEffect(() => {
     document.documentElement.lang = language;
+    document.documentElement.dir = language === 'ar' ? 'rtl' : 'ltr';
     try {
       localStorage.setItem(STORAGE_KEY, language);
     } catch {
@@ -36,9 +38,10 @@ export function LanguageProvider({ children }) {
 
   const t = useMemo(() => {
     const regional = REGIONAL_TRANSLATIONS[language] || {};
+    const globalLang = GLOBAL_TRANSLATIONS[language] || {};
     const primary = CORE_TRANSLATIONS[language] || (language === 'bho' ? CORE_TRANSLATIONS.hi : CORE_TRANSLATIONS.en);
     const fallback = CORE_TRANSLATIONS.en;
-    return (key) => regional[key] ?? primary[key] ?? CORE_TRANSLATIONS.hi[key] ?? fallback[key] ?? key;
+    return (key) => globalLang[key] ?? regional[key] ?? primary[key] ?? CORE_TRANSLATIONS.hi[key] ?? fallback[key] ?? key;
   }, [language]);
 
   const value = useMemo(
