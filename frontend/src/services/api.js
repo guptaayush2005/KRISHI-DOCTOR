@@ -458,4 +458,16 @@ export const api = {
   },
   govtSchemeUpdates: ({ lang = 'hi', limit = 18, refresh = false } = {}) =>
     request(`/api/govt-center/updates?lang=${encodeURIComponent(lang)}&limit=${limit}${refresh ? '&refresh=true' : ''}`),
+
+  // Nearby Seed & Fertilizer Stores (OpenStreetMap live)
+  nearbyStores: ({ location = '', lat = null, lon = null, radiusKm = 15 } = {}) => {
+    const params = new URLSearchParams();
+    if (location) params.set('location', location);
+    if (lat != null && lon != null) {
+      params.set('lat', String(lat));
+      params.set('lon', String(lon));
+    }
+    params.set('radius_km', String(radiusKm));
+    return request(`/api/nearby-stores?${params.toString()}`);
+  },
 };

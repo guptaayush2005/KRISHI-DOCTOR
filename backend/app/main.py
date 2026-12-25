@@ -58,6 +58,7 @@ from .pdf_service import generate_scan_pdf
 from .expert_network_routes import router as expert_network_router
 from .govt_seed import ensure_govt_seed
 from .mandi_and_schemes_routes import router as mandi_schemes_router
+from .nearby_stores_routes import router as nearby_stores_router
 from .paid_consult_routes import get_or_create_commission, router as paid_consult_router
 from .phase3_routes import router as phase3_router
 from .phase3_services import build_leaf_intelligence
@@ -202,6 +203,7 @@ app.include_router(phase6_router)
 app.include_router(expert_network_router)
 app.include_router(paid_consult_router)
 app.include_router(mandi_schemes_router)
+app.include_router(nearby_stores_router)
 
 
 UPLOAD_DIR.mkdir(parents=True, exist_ok=True)

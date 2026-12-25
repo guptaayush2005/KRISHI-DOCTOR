@@ -1,4 +1,4 @@
-import { BrowserRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
+import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { lazy, Suspense, useEffect } from 'react';
 import { LanguageProvider, useLanguage } from './context/LanguageContext';
 import { AuthProvider, useAuth } from './context/AuthContext';
@@ -24,7 +24,7 @@ const IntelligencePage = lazy(() => import('./pages/IntelligencePage'));
 const SchemesPage = lazy(() => import('./pages/SchemesPage'));
 const CommunityPage = lazy(() => import('./pages/CommunityPage'));
 const EcosystemPage = lazy(() => import('./pages/EcosystemPage'));
-const FarmsPage = lazy(() => import('./pages/FarmsPage'));
+const NearbyStoresPage = lazy(() => import('./pages/NearbyStoresPage'));
 const ExpertAuthPage = lazy(() => import('./pages/ExpertAuthPage'));
 const ExpertDashboardPage = lazy(() => import('./pages/ExpertDashboardPage'));
 const LiveConsultPage = lazy(() => import('./pages/LiveConsultPage'));
@@ -86,7 +86,8 @@ export default function App() {
                 <Route path="/" element={<HomePage />} />
                 <Route path="/scan" element={<ScanPage />} />
                 <Route path="/monitoring" element={<MonitoringPage />} />
-                <Route path="/farms" element={<FarmsPage />} />
+                <Route path="/nearby-stores" element={<NearbyStoresPage />} />
+                <Route path="/farms" element={<Navigate to="/nearby-stores" replace />} />
                 <Route path="/advisory" element={<IntelligencePage />} />
                 <Route path="/ecosystem" element={<EcosystemPage />} />
                 <Route path="/live-experts" element={<LiveConsultPage />} />

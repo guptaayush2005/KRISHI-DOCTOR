@@ -15,9 +15,9 @@ import {
   Info,
   Mail,
   Shield,
-  Sprout,
   CloudSun,
   Landmark,
+  MapPin,
   Users,
 } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
@@ -44,7 +44,7 @@ export default function Navbar() {
     { to: '/mandi', label: hi ? 'मंडी भाव' : 'Mandi', icon: CloudSun },
     { to: '/live-experts', label: hi ? 'विशेषज्ञ' : 'Experts', icon: Users },
     { to: '/sahayata-kendra', label: hi ? 'योजनाएं' : 'Schemes', icon: Landmark },
-    { to: '/farms', label: hi ? 'खेत' : 'Farms', icon: Sprout },
+    { to: '/nearby-stores', label: hi ? 'बीज-खाद' : 'Stores', icon: MapPin },
     { to: '/advisory', label: hi ? 'सलाह' : 'Advisory', icon: CloudSun },
     { to: '/community', label: hi ? 'समुदाय' : 'Community', icon: Users },
     { to: '/assistant', label: t('navAssistant'), icon: MessageSquare },
