@@ -270,13 +270,11 @@ export default function HomePage() {
         <section id="download-app" className="section" style={{ paddingTop: 0 }}>
           <div className="container">
             <div
-              className="card"
+              className="card grid-2"
               style={{
-                display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))',
-                gap: 24,
+                gap: 20,
                 alignItems: 'center',
-                padding: '28px',
+                padding: '20px',
                 border: '1px solid #bbf7d0',
                 background: '#f0fdf4',
               }}
