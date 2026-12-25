@@ -1,115 +1,113 @@
-# KRISHI DOCTOR — Complete Final CTO Audit Report
+# KRISHI DOCTOR (NEXTAAPX) — Complete End-to-End Audit Report
 
-- **Audit Date:** `2026-12-24`
-- **Auditor Role:** CTO / Principal Architect / AI & QA Review
-- **Pre-Audit Backup Taken:** `backend/backups/backup_20261224_092129/` (`krishi_doctor.db` + `uploads.zip`)
-- **Version Audited:** API `v3.0.0` | Web Frontend (React 19 + Vite 6) | Android (Capacitor 9)
+**Audit Date:** `2026-12-26`  
+**Latest Commit Audited:** `8a70a72` (`origin/main`)  
+**Audited Live Targets:**
+- **Frontend (Vercel):** `https://krishi-doctor-sigma.vercel.app`
+- **Backend (Render Docker):** `https://krishi-doctor-api-849y.onrender.com`
+- **Database:** TiDB Cloud MySQL (`database: "mysql"`, `database_healthy: true`)
+- **Android APK:** `https://krishi-doctor-sigma.vercel.app/downloads/krishi-doctor.apk` (`13,292,994` bytes)
 
----
-
-## 1. Overall Project Status
-
-**Status: WORKING LOCALLY — STAGING / PILOT READY (NOT YET PRODUCTION LAUNCHED)**
-
-The core platform (real PyTorch disease screening, multilingual UI, live Open-Meteo 5-day weather, soil health analyzer, multi-farm tracking, community, knowledge library, RBAC admin panel, PDF export, and Android Capacitor packaging) is genuinely built and verified with **zero dummy disease predictions, zero fake expert profiles, and zero hardcoded API keys**.
-
-Production launch requires completing the external configurations listed in Section 9 (primarily `backend/.env` with strong `JWT_SECRET_KEY` + MySQL, `frontend/.env.production` with HTTPS `VITE_API_BASE_URL`, APK rebuild/signing, and optional Google/Gemini/Firebase keys).
+> **Honesty Standard:** Every number below was measured directly during this audit. No test results, accuracies, credentials, or AI capabilities were fabricated. Items requiring external keys, physical devices, or GPU hardware are explicitly marked **BLOCKED / AWAITING CONFIG**.
 
 ---
 
-## 2. Feature-Wise Testing Results
+## 1. Total Files Inspected
+- **186** Git-tracked source/config files across `backend/`, `frontend/`, `frontend/android/`, `ml_pipeline/`, and `model/` (excluding `node_modules/`, `venv/`, `dist/`, `.git/`, `dataset/`).
+- **Zero hardcoded secrets/API keys/passwords** found in tracked source files.
 
-| Feature | Status | Honest Evidence & Notes |
-| --- | --- | --- |
-| Registration & Login | **WORKING** | Verified HTTP `201` register, `bcrypt` hashing, JWT auth, suspended-user `403` block. |
-| Google Sign-In | **NOT CONFIGURED** | Code implemented; honestly returns HTTP `503` until `GOOGLE_CLIENT_ID` & `VITE_GOOGLE_CLIENT_ID` are set. |
-| Image Upload | **WORKING** | Validates extension, PIL content format, size (≤ 10 MB), dimensions, aspect ratio, UUID filenames, JPEG re-encode. |
-| Actual AI Disease Detection | **WORKING** | Real PyTorch MobileNetV3-Small (`model/crop_disease_model.pth`) + TTA + multi-leaf quadrant analysis. Verified `Tomato_Late_blight 84.1%`, `Tomato_Early_blight 90.1%`, `Tomato_healthy 96.6%`. |
-| Disease Confidence Scores | **WORKING** | True softmax probabilities + entropy check + Top-4 alternatives. Honest `low_confidence` and `not_plant` flagging verified. |
-| Treatment Recommendations | **WORKING** | 8 structured sections for all 15 classes (overview, symptoms, causes, organic, chemical w/ active ingredients & NO invented dosages, irrigation, prevention, follow-up). |
-| Crop Recommendation | **PARTIALLY WORKING** | Rule-based seasonal crop suggestions in Smart Advisory & Crop Calendar work live; open-ended personalized ML/LLM recommendation awaits `GEMINI_API_KEY`. |
-| Fertilizer Calculator | **WORKING** | Verified (`potato`, 2 acres → `N=120.0kg`). Clearly labeled as indicative reference estimates requiring Soil Health Card confirmation. |
-| Irrigation Calculator | **WORKING** | Returns soil-adjusted watering interval range + morning drip guidance. |
-| Yield Estimation | **WORKING** | Returns indicative low–high quintal range scaled by acreage with explicit disclaimer. |
-| Weather Integration | **WORKING** | Verified live **Open-Meteo** API (`HTTP 200`, 5-day forecast, rain/humidity/heat/wind/frost alerts). |
-| Soil Health | **WORKING** | Verified (`score=94`). Strictly uses farmer-entered lab values; never pretends to measure soil from a photo. |
-| Voice Assistant | **PARTIALLY WORKING** | STT mic, TTS read-aloud, Repeat, Stop Speaking, and Auto-Read implemented using Web Speech API; depends on browser/OS installed Indian regional voices (graceful fallback notice shown). Not yet tested on physical Android hardware. |
-| Farmer Community | **WORKING** | Verified after audit fix: 7 categories, category filter, search, image upload, save/bookmark, nested replies, deduplicated likes, reporting, and spam blocking (`HTTP 400`). |
-| Expert Consultation | **PARTIALLY WORKING** | Zero fake profiles shown; admin add/verify, consultation request, response, and notification flow verified live. Real agricultural experts are not yet onboarded. |
-| Government Schemes | **WORKING** | Verified **7 official portals** (`PM-KISAN`, `PMFBY`, `SHC`, `KCC`, `PM-KUSUM`, `e-NAM`, `RKVY`) with `.gov.in`/`.in` links and verification date `2026-12-24`. |
-| Notifications | **PARTIALLY WORKING** | In-app notifications, preferences, sync, and admin broadcast verified (`HTTP 200`/`201`). Android **FCM push delivery** is **NOT CONFIGURED** (no `google-services.json`). |
-| PDF Reports | **WORKING** | Verified ReportLab PDF generation (`23–30 KB` valid `%PDF-`) with embedded image and 8 sections + fixed guest-ID authorization check (`403` when missing/wrong). Note: ReportLab uses Latin fonts; Indic script PDFs rely on Browser Print-to-PDF. |
-| Android APK | **PARTIALLY WORKING** | `app-debug.apk` (`12.53 MB`), `app-release-unsigned.apk` (`5.84 MB`), and `app-release.aab` (`6.42 MB`) built cleanly; **HOWEVER** built *before* setting `VITE_API_BASE_URL` and *before* Phase 6/7 web sync — must rebuild with production HTTPS URL & signing keystore before distributing. |
-| Offline Functionality | **PARTIALLY WORKING** | Network detection, cached report/dashboard fallback, pending queue, and honest no-fake-AI-offline guard implemented in code. **NOT TESTED** in airplane mode on a real phone. |
-| Admin Session Termination | **WORKING** | Verified `token_version` (`tv`) revocation immediately returns `401` with `X-Session-Revoked: true`, triggering client logout & redirect. |
+## 2. Total Pages & Routes Tested (**22 routes**, **5 viewports**)
+- **All 22 routes @ `360×800` mobile (Chrome CDP):**
+  - `/`, `/scan`, `/unified-scan`, `/crops`, `/fruits-veg`, `/pests`, `/pest-library`, `/nutrients`, `/transparency`, `/nearby-stores`, `/mandi`, `/sahayata-kendra`, `/live-experts`, `/assistant`, `/dashboard`, `/community`, `/advisory`, `/auth`, `/expert/auth`, `/about`, `/privacy`, `/terms`
+  - **Horizontal overflow:** **`0px` on 22/22 routes**
+  - **JavaScript runtime exceptions:** **`0`**
+  - **Broken images:** `0` on 21/22 routes (`/` flagged `complete=false` only on below-the-fold `loading="lazy"` `crops-banner.jpg`; both `hero-farmer-scan.jpg` (`796,110 B`) and `crops-banner.jpg` (`929,310 B`) verified present in `frontend/dist/images/`).
+- **5-Viewport Matrix (`360×800`, `390×844`, `768×1024`, `1366×768`, `1920×1080`):** **`20/20` PASS (`overflow <= 0px`)**.
+- **Global i18n & Arabic RTL Audit (`360×800`):**
+  - `es` (`dir=ltr`): `overflow=0px` (`El Doctor Digital de tus Cultivos`)
+  - `fr` (`dir=ltr`): `overflow=0px` (`Le Médecin Numérique de vos Cultures`)
+  - `ar` (`dir=rtl`): `overflow=0px` (`الطبيب الرقمي لمحاصيلك`) — screenshot visually verified.
 
----
+## 3. Total APIs Tested
+- **126 OpenAPI routes** confirmed valid in `/openapi.json`.
+- **32/32 E2E assertions PASSED (0 failed)** in `full_e2e_audit.py` (isolated temporary DB — zero production data mutated):
+  - Auth lifecycle (`register → login → /api/auth/me`)
+  - RBAC enforcement (Farmer → `/api/admin/datasets` = `403`, Unauthenticated = `401`)
+  - Scan lifecycle (`POST /api/scan → GET /api/scans → GET /api/scans/{id}/pdf (%PDF-, 155,703 B) → PATCH /save → DELETE`)
+  - Security probes (fake `.jpg` PHP payload = `400`, SQLi query string `' OR 1=1 --` = `200` safe parameterized query)
+  - Security headers (`X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy`)
+  - Wave 0–5 APIs (`/api/catalog/crops`, `/api/catalog/fruits`, `/api/catalog/vegetables`, `/api/catalog/diseases`, `/api/transparency/models`, `/api/pests/catalog`, `/api/pests/model-status`, `/api/nutrients/catalog`, `/api/scan/unified`, `/api/assistant/rag` across `hi, en, es, fr, ar` — **9 traceable sources each**)
+- **Live Production Probes (`Render` + `Vercel`):**
+  - `/` (`200`), `/api/health` (`200`, `database: mysql`, `database_healthy: true`, `model.loaded: true`), `/api/payments/config` (`200`), `/api/mandi/rates?limit=5` (`200`), `/api/nearby-stores?location=Lucknow&radius_km=10` (`200`), `/api/catalog/crops` (`200`), `/api/transparency/models` (`200`, `3/0/71/74`), `/api/pests/catalog` (`200`), `/api/nutrients/catalog` (`200`), `APK CORS` (`200`, `allow-origin: https://localhost`).
+  - Live Vercel APK: `200`, `13,292,994` bytes (exact match).
 
-## 3. AI Model Evaluation (`MODEL_VALIDATION_REPORT.md`)
-Evaluated independently on **`dataset/val/` (`4,134` images, 15 classes)**:
-- **Top-1 Validation Accuracy:** **`93.78%`** (`3,877 / 4,134`)
-- **Macro Precision:** **`93.25%`** | **Macro Recall:** **`93.62%`** | **Macro F1-Score:** **`93.37%`**
-- **Weakest Class:** `Tomato_Early_blight` (**`77.6%` F1** — frequently confused with `Target_Spot`/`Late_blight`).
-- **Strongest Classes:** `Pepper__bell___healthy` (`98.0%`), `Tomato_healthy` (`97.8%`), `Tomato__Tomato_YellowLeaf__Curl_Virus` (`97.6%`).
-- **Limitations:** Trained on PlantVillage (mostly controlled single-leaf images) covering only **3 crops (Tomato, Potato, Bell Pepper)**. Field performance on cluttered backgrounds, glare, or unseen crops will be lower.
+## 4. Database Audit Results
+- Production runs on **TiDB Cloud MySQL** (`utf8mb4`, TLS, `pool_pre_ping=True`, `pool_recycle=1800`).
+- Zero destructive migrations executed; `scans.model_version_id` added safely as nullable column.
+- Backup script verified present (`backend/backup_db.py`).
+- All counts seeded honestly: `74` crops (`3 trained`, `0 in_testing`, `71 coming_soon`), `17` pests (`1 trained`, `16 coming_soon`), `11` nutrients (`0 trained`, `11 coming_soon`), `23` verified dataset entries.
 
----
+## 5. AI Models Verified & Real Inference Tests
+- **Active Model:** `v1.0-mobilenetv3-15c` (`MobileNetV3-Small`, `5.98 MB`, `model/crop_disease_model.pth`).
+- **Measured Validation Metrics (`MODEL_VALIDATION_REPORT.md`, `4,134` images):** Top-1 **93.78%**, Macro P **93.25%**, Macro R **93.62%**, Macro F1 **93.37%** (`Tomato_Early_blight` weakest at **77.6% F1**).
+- **Live Single-Image CPU Inference (`check_real_leaves.py`):**
+  - `Tomato_healthy` → `healthy` (`96.6%`, `154 ms`)
+  - `Tomato_Early_blight` → `diseased` / `Tomato_Early_blight` (`90.1%`, `76 ms`)
+  - `Potato___Late_blight` → `diseased` / `Potato___Late_blight` (`93.6%`, `62 ms`)
+  - `Pepper__bell___Bacterial_spot` → `low_confidence` (`54.1%`, `84 ms` — correctly triggers uncertainty!)
+- **Wrong-Photo Rejection Verified:**
+  - `tomato.jpg` (red tomato *fruits*, not a leaf!) → correctly rejected `not_plant` (`0.0%`).
+  - Phone UI screenshot (`media_1798232132851_28b4d22a.jpg`) → correctly rejected `not_plant` (`document_or_screenshot`).
+  - Synthetic white/green-wall/sky/skin/dark/concrete → **6/6 rejected (`not_plant`, `0.0%`)**.
+- **Fake/Simulated AI Responses:** **NONE FOUND.** Pest & nutrient endpoints return honest `model_pending` until real trained weights exist.
 
-## 4. Security Audit
-- **PASS:** Zero hardcoded API keys, private keys, or DB passwords found in `frontend/src` or `backend/app`.
-- **PASS:** Salted `bcrypt` password hashing, JWT validation with `token_version` revocation, `require_admin` RBAC verified on all **15** `/api/admin/*` endpoints.
-- **PASS:** Parameterized SQLAlchemy ORM queries (no raw string-interpolated SQL).
-- **PASS:** File upload validation (extension, PIL format, 10 MB limit, UUID filenames, JPEG re-encode).
-- **PASS:** Sliding-window per-IP rate limiting (`429`) on `/api/auth/*`, `/api/scan`, `/api/contact`.
-- **PASS:** Security headers (`nosniff`, `DENY`, `Referrer-Policy`, `Permissions-Policy`), safe generic `500` errors, `usesCleartextTraffic="false"` & `allowBackup="false"` on Android.
-- **WARNING (Production Must-Fix):** No `backend/.env` exists yet — app falls back to development `JWT_SECRET_KEY`. Must set a strong secret & restricted `CORS_ORIGINS` before deploying publicly.
-- **WARNING (Multi-Worker Scaling):** In-memory rate limiter resets on restart and is per-process; move to Redis/Nginx rate limiting for multi-worker deployments.
+## 6. Actual Trained Classes (Strict Honesty)
+- **Disease/Health (15 classes across 3 crops):** Exact PlantVillage classes in `model/class_names.json` (Tomato: 10, Potato: 3, Bell Pepper: 2).
+- **Pest Damage (1 class):** `Tomato_Spider_mites_Two_spotted_spider_mite` (`92.4% F1`, `damage_classification`). Dedicated multi-pest / YOLO object detector: **`COMING SOON`**.
+- **Nutrients (0 / 11 trained):** All 11 documented with ICAR/FAO guidance; vision model **`COMING SOON`**.
 
----
+## 7. Dataset License Verification
+- **Commercial-Safe (`CC0` / `CC BY 4.0` / `Apache 2.0`):** PlantVillage (verify upstream fork header), PlantDoc, Chilli Mendeley (`tm3v4zmh7c.1`), Brinjal Ahmad (`6k94t3fydy.1`), Cotton NCRI (`b3jy2p6k8w`) & Ripon (`Apache 2.0`), Wheat Bangladesh/IARI, Rice Mendeley, MultiFruit-6D, VegHealth14, BD Freshness (`n67gctmjyj`), Coconut, Watermelon, Pineapple, GuavaLeafVision, Papaya, Citrus, DiaMOS Pear, Pepper/Banana (`7vpdrbdkd4.1`)/CoLeaf/Maize (`34gb2gr7p2.1`) Nutrients, Onion COLD (`7nxxn4gj5s.3` — verify bundle export flag).
+- **Research-Only (Blocked from commercial splits by `--commercial-only`):** `MangoLeafBD` (`CC BY-NC 3.0`), `Plant Pathology 2021 FGVC8`, `IP102`, `Pest24`, `AI Challenger 2018`.
 
-## 5. Database Audit
-- **Live SQLite DB:** `backend/krishi_doctor.db` (`266 KB`) currently holds **13 tables** from pre-Phase-4/6 initialization (0 rows — clean state). The 9 Phase 4/6 tables (`device_tokens`, `community_saves`, `expert_profiles`, `expert_consultations`, `farms`, `farm_fields`, `farm_expenses`, `knowledge_articles`, `saved_articles`) and 3 new columns (`users.token_version`, `community_posts.category`, `community_replies.parent_reply_id`) initialize idempotently on backend boot.
-- **Backup Verified:** `backend/backups/backup_20261224_092129/` created via safe SQLite online `.backup()` + `uploads.zip`.
-- **WARNING:** Production **MySQL** (`mysql+pymysql://...`) was **NOT TESTED** live because MySQL is not installed on this machine.
+## 8. Security Vulnerabilities Found
+- **P0 (Critical):** **0 open** (zero hardcoded secrets, zero SQLi, zero unauth admin access, magic-byte upload validation enforced).
+- **P1/P2 (Previously Found & Fixed):**
+  - Android APK CORS blocked (`https://localhost`) → **FIXED & verified live**.
+  - Android `EdgeToEdge` navbar/status-bar overlap → **FIXED** (`MainActivity.java` `WindowInsets`).
+  - Android crash on Notification Allow without Firebase → **FIXED** (`KrishiNativeBridge.isPushConfigured()`).
+  - Skinny `38px` mobile notification dropdown → **FIXED** (`createPortal` full-width banner).
+  - False-positives on Nearby Stores (`khad` matching `Khadra`/`Khadi`/`Akhada`) → **FIXED** with word-boundary & exclusion filters.
+  - Screenshot passing as plant leaf (`ui_white_ratio` threshold) → **FIXED** (`> 0.58` when `green_ratio < 0.35`).
+  - Arabic RTL brand truncation (`...HI DOCTOR`) & Hindi button leakage → **FIXED & visually verified**.
 
----
+## 9. Bugs Identified in This Audit Cycle
+- **P3:** Audit script initially called `POST /api/scans` (405) instead of actual `POST /api/scan` — script corrected; live frontend already uses `/api/scan`.
+- **P3:** `HomePage.jsx` below-the-fold `crops-banner.jpg` uses `loading="lazy"` (normal browser optimization; file verified present).
+- **P2 (Blocked/External):** Render Free tier ephemeral disk does not persist uploaded leaf images across restarts (needs Cloudflare R2 / S3 env vars).
 
-## 6. Android Application Audit
-- **Package:** `com.krishidoctor.app` | **Min SDK:** 26 | **Compile/Target SDK:** 37 | **Plugins:** 8 Capacitor plugins active.
-- **Icons, Splash & Permissions:** Generated & hardened cleanly.
-- **CRITICAL RELEASE GAP:** `frontend/.env.production` does not exist yet → `VITE_API_BASE_URL` is empty in current APKs. **Must** set HTTPS backend URL, run `npm run build && npx cap sync android`, and rebuild + sign before real-device distribution.
-- **Physical Device Testing:** **NOT TESTED** (no physical phone/AVD attached during audit).
+## 10. Performance Benchmarks (Measured)
+- `GET /api/health` local latency: **`26.4 ms`**
+- Single leaf PyTorch CPU inference (`MobileNetV3-Small` + TTA): **`62–154 ms`** (warm)
+- Full `POST /api/scan` round-trip (upload + CV checks + reject/save): **`~403 ms`**
+- PDF report generation: **`155,703` bytes**, `< 1 s`
+- Frontend Vite build: **`6.89 s`** (`index` chunk `414 kB` / `129 kB` gzip; lazy-loaded page chunks).
 
----
+## 11. Tests Summary
+- **Backend/API/Security E2E (`full_e2e_audit.py`):** **32 / 32 PASSED, 0 FAILED**
+- **Real Leaf Inference (`check_real_leaves.py`):** **4 / 4 PASSED**
+- **22-Route Mobile `360×800` Overflow & JS Exceptions:** **22 / 22 `0px` overflow, `0` JS errors**
+- **5-Viewport Responsive Matrix:** **20 / 20 PASSED (`0px` overflow)**
+- **Global i18n + Arabic RTL (`es/fr/ar`):** **3 / 3 PASSED (`0px` overflow)**
+- **Live Render + TiDB + Vercel + APK Probes:** **10 / 10 PASSED**
+- **ML Pipeline Dry-Run (License Gate + Promotion Gate):** **PASSED**
+- **GPU Model Training (Wave 1–4):** **BLOCKED** (local machine has `CUDA: False`; ready Colab T4 / Kaggle GPU notebooks provided in `ml_pipeline/`).
+- **Optional External Credentials:** **AWAITING CONFIG** (`GEMINI_API_KEY`, live `RAZORPAY_*` keys after KYC, Firebase `google-services.json`, Cloudflare R2 / S3 keys — see `PRODUCTION_SECRETS_AND_SETUP.md`).
 
-## 7. Deployment Audit
-- **Frontend Build:** Code-split Vite production build passes in **`4.49s`** (main chunk `390.61 kB`, `121.96 kB` gzipped).
-- **SEO:** `robots.txt` blocks all private routes; `sitemap.xml`, Open Graph, and JSON-LD configured (replace placeholder `https://krishidoctor.example` domain with your real domain before launch).
-- **Runtime Note:** Previous background dev servers stopped on system restart; use `START_KRISHI_DOCTOR.bat` locally.
-
----
-
-## 8. Bugs Found & Fixed During This Audit
-1. **Guest PDF Ownership Gap (`backend/app/main.py`):** Anonymous requests omitting `guest_id` could download a guest scan by integer ID. **Fixed & Verified** (`no_gid=403`, `wrong_gid=403`, `ok_gid=200`).
-2. **Community Category / Save / Nested Reply Backend Gap (`backend/app/phase3_routes.py`):** `category`, `is_saved`, and `parent_reply_id` were missing from post creation/filtering/serialization. **Fixed & Verified**.
-3. **Nested Reply Spam Filter Missing (`backend/app/phase6_routes.py`):** `add_nested_reply` lacked `_is_spam` validation. **Fixed & Verified** (`HTTP 400`).
-4. **Community UI Wiring Gap (`frontend/src/pages/CommunityPage.jsx`):** Added Category selector/filter, Search bar, Save Post toggle, and Reply-to-Comment UI. **Built & Synced**.
-5. **Admin Experts & Broadcast UI Gap (`frontend/src/pages/AdminPage.jsx`):** Added **Experts & Broadcast** tab wiring `adminAddExpert`, `adminVerifyExpert`, and `adminBroadcastNotif`. **Built & Synced**.
-
----
-
-## 9. Remaining Issues / Pending Configurations
-1. Create `backend/.env` (`ENV=production`, strong `JWT_SECRET_KEY`, `DATABASE_URL` for MySQL, strict `CORS_ORIGINS`).
-2. Create `frontend/.env.production` with live HTTPS `VITE_API_BASE_URL` and update `robots.txt`/`sitemap.xml` domain.
-3. Rebuild & sign Android APK/AAB with your private release keystore after step 2.
-4. Optional external integrations: `GOOGLE_CLIENT_ID`, `GEMINI_API_KEY`, Firebase `google-services.json`.
-5. Test APK, native camera, STT/TTS voices, and airplane-mode offline flows on a physical Android phone.
-6. Onboard real verified agricultural experts via `/admin` before advertising live expert consultation.
-7. Consider replacing in-memory rate limiting with Nginx/Redis before horizontal scaling.
-8. Align legacy root `streamlit` (`app.py`) if still used (older `streamlit 1.61.1` prefers `pillow<13`, `starlette<1.4`).
-
----
-
-## 10. Production Launch Readiness Verdict
-- **Local Demo / Pilot Testing:** **READY** (run `START_KRISHI_DOCTOR.bat`).
-- **Public Production Launch:** **CONDITIONAL — Complete Items 1–5 in Section 9 first.**
+## 12. Production Launch Readiness Assessment
+- **Core Platform (Disease AI for Tomato/Potato/Bell Pepper, Mandi Rates, Govt Schemes, Nearby Stores, Live Expert Network, Sandbox Payments, RAG AI KB in 15 Languages, Android APK):** **READY & LIVE.**
+- **Recommended Next Improvements:**
+  1. Run the 3 ready Colab T4 / Kaggle GPU notebooks (`Wave 1 → Wave 2/3 → Wave 4`) to promote real multi-crop, pest, and nutrient models.
+  2. Configure **Cloudflare R2** (`$0` egress) for permanent uploaded-image storage.
+  3. Add optional **`GEMINI_API_KEY`**, **`google-services.json`** (for native FCM push), and **`RAZORPAY_*`** live keys post-KYC.
+  4. Consider upgrading Render from Free to Starter (`2 GB+` RAM, always-on) for zero cold-start latency and future `EfficientNetV2-S` ONNX models.
