@@ -40,6 +40,7 @@ export default function Footer() {
             <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'grid', gap: 8 }}>
               <li><Link to="/">{t('navHome')}</Link></li>
               <li><Link to="/scan">{t('navScan')}</Link></li>
+              <li><Link to="/mandi">Live Mandi Rates &amp; New Schemes</Link></li>
               <li><Link to="/monitoring">Crop Monitoring</Link></li>
               <li><Link to="/advisory">Weather & Soil Hub</Link></li>
               <li><Link to="/live-experts">Live Expert Network</Link></li>

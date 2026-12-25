@@ -427,4 +427,19 @@ export const api = {
   adminListPayments: () => request('/api/admin/payments'),
   adminRefundConsultation: (cid, action = 'refund_pending') =>
     request(`/api/consultations/${cid}/refund?action=${encodeURIComponent(action)}`, { method: 'POST' }),
+
+  // Live APMC Mandi Rates & Auto-Updated Govt Schemes Feed
+  mandiFilters: () => request('/api/mandi/filters'),
+  mandiRates: ({ state = '', district = '', commodity = '', search = '', limit = 50, refresh = false } = {}) => {
+    const params = new URLSearchParams();
+    if (state) params.set('state', state);
+    if (district) params.set('district', district);
+    if (commodity) params.set('commodity', commodity);
+    if (search) params.set('search', search);
+    params.set('limit', String(limit));
+    if (refresh) params.set('refresh', 'true');
+    return request(`/api/mandi/rates?${params.toString()}`);
+  },
+  govtSchemeUpdates: ({ lang = 'hi', limit = 18, refresh = false } = {}) =>
+    request(`/api/govt-center/updates?lang=${encodeURIComponent(lang)}&limit=${limit}${refresh ? '&refresh=true' : ''}`),
 };

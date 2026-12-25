@@ -61,6 +61,9 @@ export default function HomePage() {
               <a href="#how-it-works" className="btn btn-outline btn-lg">
                 {t('heroCtaSecondary')}
               </a>
+              <Link to="/mandi" className="btn btn-secondary btn-lg">
+                <span>{hi ? 'लाइव मंडी भाव और नई योजनाएं' : 'Live Mandi Rates & Schemes'}</span>
+              </Link>
               {showApkDownload && (
                 <a
                   href={apkUrl}

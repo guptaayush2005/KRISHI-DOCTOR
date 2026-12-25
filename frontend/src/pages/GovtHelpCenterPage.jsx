@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { ExternalLink, Landmark, PhoneCall, Search, ShieldCheck } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { ExternalLink, Landmark, PhoneCall, Search, ShieldCheck, TrendingUp } from 'lucide-react';
 import { api } from '../services/api';
 import { useLanguage } from '../context/LanguageContext';
 
@@ -8,13 +9,15 @@ export default function GovtHelpCenterPage() {
   const hi = language !== 'en';
   const [services, setServices] = useState([]);
   const [helplines, setHelplines] = useState([]);
+  const [updates, setUpdates] = useState([]);
   const [level, setLevel] = useState('');
   const [search, setSearch] = useState('');
   const [tab, setTab] = useState('services');
 
   useEffect(() => {
     api.govtServices(language).then((r) => setServices(r.services || [])).catch(() => {});
-  }, [language]);
+    api.govtSchemeUpdates({ lang: hi ? 'hi' : 'en', limit: 12 }).then((r) => setUpdates(r.updates || [])).catch(() => {});
+  }, [language, hi]);
 
   useEffect(() => {
     api.govtHelplines({ level, search: search.trim() }).then((r) => setHelplines(r.helplines || [])).catch(() => {});
@@ -34,14 +37,40 @@ export default function GovtHelpCenterPage() {
         </p>
       </div>
 
-      <div className="tabs" style={{ maxWidth: 460, margin: '0 auto 24px' }}>
+      <div className="tabs" style={{ maxWidth: 680, margin: '0 auto 24px', flexWrap: 'wrap' }}>
         <button type="button" className={`tab-btn${tab === 'services' ? ' active' : ''}`} onClick={() => setTab('services')}>
           {hi ? 'सरकारी सेवाएं' : 'Govt. Services'} ({services.length})
+        </button>
+        <button type="button" className={`tab-btn${tab === 'updates' ? ' active' : ''}`} onClick={() => setTab('updates')}>
+          {hi ? 'ताज़ा योजनाएं (ऑटो)' : 'Latest Schemes (Auto)'} ({updates.length})
         </button>
         <button type="button" className={`tab-btn${tab === 'helplines' ? ' active' : ''}`} onClick={() => setTab('helplines')}>
           {hi ? 'हेल्पलाइन डायरेक्टरी' : 'Helpline Directory'} ({helplines.length})
         </button>
+        <Link to="/mandi" className="tab-btn" style={{ display: 'inline-flex', alignItems: 'center', gap: 5, textDecoration: 'none' }}>
+          <TrendingUp size={14} /> {hi ? 'मंडी भाव' : 'Mandi Rates'}
+        </Link>
       </div>
+
+      {tab === 'updates' && (
+        <div className="grid-2" style={{ gap: 14 }}>
+          {updates.map((u) => (
+            <a key={u.id} href={u.source_url} target="_blank" rel="noopener noreferrer" className="card card-hover" style={{ display: 'flex', flexDirection: 'column', gap: 8, color: 'inherit', textDecoration: 'none' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                <span className={`badge ${u.is_official_pib ? 'badge-healthy' : 'badge-info'}`}>
+                  {u.is_official_pib ? '✓ Official PIB' : (hi ? 'ताज़ा अपडेट' : 'Live Update')}
+                </span>
+                <span style={{ fontSize: '0.76rem', color: 'var(--color-text-muted)' }}>{u.published_at ? u.published_at.slice(0, 16) : ''}</span>
+              </div>
+              <strong style={{ color: 'var(--color-primary)', fontSize: '0.96rem', lineHeight: 1.4 }}>{u.title}</strong>
+              <span style={{ fontSize: '0.78rem', color: 'var(--color-text-muted)', marginTop: 'auto' }}>{u.source_name} • {hi ? 'पढ़ें →' : 'Read →'}</span>
+            </a>
+          ))}
+          {updates.length === 0 && (
+            <div className="card" style={{ color: 'var(--color-text-muted)' }}>No recent scheme announcements loaded yet.</div>
+          )}
+        </div>
+      )}
 
       {tab === 'services' && (
         <div className="grid-2">

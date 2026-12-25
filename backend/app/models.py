@@ -432,6 +432,41 @@ class ConsultationReview(Base):
     created_at = Column(DateTime(timezone=True), default=utcnow, nullable=False)
 
 
+# ============================================================
+# LIVE MANDI RATES & AUTO-UPDATED GOVT SCHEME FEED
+# ============================================================
+
+class MandiPriceCache(Base):
+    __tablename__ = "mandi_prices_cache"
+
+    id = Column(Integer, primary_key=True, index=True)
+    state = Column(String(80), nullable=False, index=True)
+    district = Column(String(120), nullable=True, index=True)
+    market = Column(String(160), nullable=False)
+    commodity = Column(String(120), nullable=False, index=True)
+    variety = Column(String(120), nullable=True)
+    grade = Column(String(80), nullable=True)
+    arrival_date = Column(String(32), nullable=True, index=True)
+    min_price = Column(Float, nullable=True)
+    max_price = Column(Float, nullable=True)
+    modal_price = Column(Float, nullable=True)
+    fetched_at = Column(DateTime(timezone=True), default=utcnow, nullable=False, index=True)
+
+
+class GovtSchemeUpdate(Base):
+    __tablename__ = "govt_scheme_updates"
+
+    id = Column(Integer, primary_key=True, index=True)
+    title = Column(String(350), nullable=False)
+    source_name = Column(String(140), nullable=False)
+    source_url = Column(String(600), unique=True, nullable=False, index=True)
+    language = Column(String(10), default="en", nullable=False, index=True)
+    category = Column(String(32), default="official_pib", nullable=False, index=True)  # official_pib | scheme_news
+    published_at = Column(String(80), nullable=True)
+    published_ts = Column(DateTime(timezone=True), nullable=True, index=True)
+    fetched_at = Column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+
 class GovtHelpline(Base):
     __tablename__ = "govt_helplines"
 

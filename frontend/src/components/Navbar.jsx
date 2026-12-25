@@ -41,8 +41,9 @@ export default function Navbar() {
   const navItems = [
     { to: '/', label: t('navHome'), icon: Home, end: true },
     { to: '/scan', label: t('navScan'), icon: ScanLine },
-    { to: '/live-experts', label: hi ? 'लाइव विशेषज्ञ' : 'Live Experts', icon: Users },
-    { to: '/sahayata-kendra', label: hi ? 'सहायता केंद्र' : 'Govt Help', icon: Landmark },
+    { to: '/mandi', label: hi ? 'मंडी भाव' : 'Mandi', icon: CloudSun },
+    { to: '/live-experts', label: hi ? 'विशेषज्ञ' : 'Experts', icon: Users },
+    { to: '/sahayata-kendra', label: hi ? 'योजनाएं' : 'Schemes', icon: Landmark },
     { to: '/farms', label: hi ? 'खेत' : 'Farms', icon: Sprout },
     { to: '/advisory', label: hi ? 'सलाह' : 'Advisory', icon: CloudSun },
     { to: '/community', label: hi ? 'समुदाय' : 'Community', icon: Users },

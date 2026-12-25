@@ -53,6 +53,11 @@ RAZORPAY_KEY_SECRET = os.getenv("RAZORPAY_KEY_SECRET", "").strip()
 RAZORPAY_WEBHOOK_SECRET = os.getenv("RAZORPAY_WEBHOOK_SECRET", "").strip()
 DEFAULT_COMMISSION_PERCENT = float(os.getenv("DEFAULT_COMMISSION_PERCENT", "10.0"))
 
+# Live APMC Mandi Rates (Official Govt of India data.gov.in Agmarknet API)
+# Leave blank to use data.gov.in's public sample key; set your own free key for higher production quota.
+DATA_GOV_API_KEY = os.getenv("DATA_GOV_API_KEY", "").strip()
+MANDI_RESOURCE_ID = os.getenv("MANDI_RESOURCE_ID", "9ef84268-d588-465a-a308-a864a43d0070").strip()
+
 SUPPORTED_LANGUAGES = [
     {"code": "hi", "name": "Hindi", "native_name": "हिन्दी", "script": "Devanagari"},
     {"code": "en", "name": "English", "native_name": "English", "script": "Latin"},
