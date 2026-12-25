@@ -27,6 +27,9 @@ const EcosystemPage = lazy(() => import('./pages/EcosystemPage'));
 const NearbyStoresPage = lazy(() => import('./pages/NearbyStoresPage'));
 const TransparencyPage = lazy(() => import('./pages/TransparencyPage'));
 const GlobalCropsPage = lazy(() => import('./pages/GlobalCropsPage'));
+const FruitsVegetablesPage = lazy(() => import('./pages/FruitsVegetablesPage'));
+const PestScannerPage = lazy(() => import('./pages/PestScannerPage'));
+const PestLibraryPage = lazy(() => import('./pages/PestLibraryPage'));
 const ExpertAuthPage = lazy(() => import('./pages/ExpertAuthPage'));
 const ExpertDashboardPage = lazy(() => import('./pages/ExpertDashboardPage'));
 const LiveConsultPage = lazy(() => import('./pages/LiveConsultPage'));
@@ -93,6 +96,9 @@ export default function App() {
                 <Route path="/nearby-stores" element={<NearbyStoresPage />} />
                 <Route path="/farms" element={<Navigate to="/nearby-stores" replace />} />
                 <Route path="/crops" element={<GlobalCropsPage />} />
+                <Route path="/fruits-veg" element={<FruitsVegetablesPage />} />
+                <Route path="/pests" element={<PestScannerPage />} />
+                <Route path="/pest-library" element={<PestLibraryPage />} />
                 <Route path="/transparency" element={<TransparencyPage />} />
                 <Route path="/advisory" element={<IntelligencePage />} />
                 <Route path="/ecosystem" element={<EcosystemPage />} />

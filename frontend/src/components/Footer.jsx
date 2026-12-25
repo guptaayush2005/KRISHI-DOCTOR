@@ -43,6 +43,9 @@ export default function Footer() {
               <li><Link to="/mandi">Live Mandi Rates &amp; New Schemes</Link></li>
               <li><Link to="/nearby-stores">Nearby Seed &amp; Fertilizer Stores</Link></li>
               <li><Link to="/crops">Global Crop Directory</Link></li>
+              <li><Link to="/fruits-veg">Fruits &amp; Vegetables Hub</Link></li>
+              <li><Link to="/pests">AI Pest Scanner</Link></li>
+              <li><Link to="/pest-library">Pest Information Library</Link></li>
               <li><Link to="/transparency">AI Model Transparency</Link></li>
               <li><Link to="/monitoring">Crop Monitoring</Link></li>
               <li><Link to="/advisory">Weather & Soil Hub</Link></li>

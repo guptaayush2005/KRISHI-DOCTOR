@@ -696,3 +696,45 @@ class ModelClassMetric(Base):
     precision_pct = Column(Float, nullable=False, default=0.0)
     recall_pct = Column(Float, nullable=False, default=0.0)
     f1_pct = Column(Float, nullable=False, default=0.0)
+
+
+# ============================================================
+# WAVE 3: AGRICULTURAL PEST INTELLIGENCE TABLES
+# ============================================================
+
+class PestCatalog(Base):
+    __tablename__ = "pest_catalog"
+
+    id = Column(Integer, primary_key=True, index=True)
+    pest_key = Column(String(80), unique=True, nullable=False, index=True)
+    name_en = Column(String(140), nullable=False)
+    name_hi = Column(String(140), nullable=False)
+    scientific_name = Column(String(160), nullable=True)
+    pest_group = Column(String(40), nullable=False, index=True)  # sucking | chewing | borer | mite | locust | leaf_miner
+    detection_mode = Column(String(32), nullable=False, default="classification")  # damage_classification | classification | object_detection
+    support_status = Column(String(24), nullable=False, default="coming_soon", index=True)  # trained | in_testing | coming_soon
+    affected_crops_json = Column(Text, nullable=False, default="[]")
+    symptoms_en = Column(Text, nullable=True)
+    symptoms_hi = Column(Text, nullable=True)
+    prevention_json = Column(Text, nullable=False, default="[]")
+    expert_note = Column(Text, nullable=True)
+    reference_source = Column(String(240), nullable=True)
+    verified_at = Column(String(32), nullable=True)
+    created_at = Column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+
+class PestScan(Base):
+    __tablename__ = "pest_scans"
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=True, index=True)
+    guest_id = Column(String(120), nullable=True, index=True)
+    image_filename = Column(String(255), nullable=False)
+    status = Column(String(40), nullable=False, default="model_pending")  # detected_damage | detected_pest | model_pending | not_plant | low_confidence
+    predicted_pest_key = Column(String(120), nullable=True)
+    confidence = Column(Float, nullable=False, default=0.0)
+    detection_mode = Column(String(32), nullable=False, default="classification")
+    detection_boxes_json = Column(Text, nullable=False, default="[]")
+    model_version_tag = Column(String(80), nullable=True)
+    notes = Column(Text, nullable=True)
+    created_at = Column(DateTime(timezone=True), default=utcnow, nullable=False, index=True)

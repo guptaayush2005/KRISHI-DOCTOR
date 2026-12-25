@@ -1,0 +1,22 @@
+{
+  "wave": "wave2_fruits_vegetables",
+  "license_policy": "commercial_safe_only",
+  "datasets": [
+    {"key": "multifruit_6d", "crops": ["apple", "banana", "citrus", "guava", "mango", "papaya"], "scale": "9,858", "license": "CC-BY-4.0", "commercial_allowed": true},
+    {"key": "veghealth14", "crops": ["bean", "bitter_gourd", "bottle_gourd", "cabbage", "cauliflower", "cucumber", "chilli", "eggplant", "okra", "radish", "ridge_gourd"], "scale": "53 classes", "license": "CC-BY", "commercial_allowed": true},
+    {"key": "bd_freshness_disease", "doi": "10.17632/n67gctmjyj", "crops": ["bitter_gourd", "bottle_gourd", "cauliflower", "cucumber", "tomato", "eggplant"], "license": "CC-BY-4.0", "commercial_allowed": true},
+    {"key": "coconut_patil", "crops": ["coconut"], "scale": "5,798", "license": "CC-BY-4.0", "commercial_allowed": true},
+    {"key": "watermelon_nakib", "crops": ["watermelon"], "scale": "1,155 original", "license": "CC-BY-4.0", "commercial_allowed": true, "note": "Exclude pre-augmented 5,775 folder"},
+    {"key": "pineapple_raj", "crops": ["pineapple"], "scale": "4 classes", "license": "CC-BY-4.0", "commercial_allowed": true},
+    {"key": "guava_leaf_vision", "crops": ["guava"], "scale": "1,050 original", "license": "CC-BY", "commercial_allowed": true, "note": "Exclude pre-augmented 8,400 folder"},
+    {"key": "papaya_mendeley", "crops": ["papaya"], "scale": "2,500 raw", "license": "CC-BY-4.0", "commercial_allowed": true, "note": "Exclude pre-augmented 15,000 folder"},
+    {"key": "citrus_mendeley", "crops": ["orange", "lemon"], "scale": "759", "license": "CC-BY", "commercial_allowed": true},
+    {"key": "diamos_pear", "crops": ["pear"], "source": "Zenodo", "license": "Open Access (verify)", "commercial_allowed": true}
+  ],
+  "research_only_excluded": [
+    {"key": "mangoleafbd_nc", "license": "CC-BY-NC-3.0", "reason": "Non-commercial"},
+    {"key": "plant_pathology_2021_fgvc8", "license": "Kaggle Competition Terms", "reason": "Research only"},
+    {"key": "ip102", "license": "Academic Only", "reason": "Requires author permission for commercial use"},
+    {"key": "pest24", "license": "Academic Benchmark", "reason": "Verify commercial rights before SaaS use"}
+  ]
+}
