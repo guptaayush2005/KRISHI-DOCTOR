@@ -150,7 +150,7 @@ export default function MandiAndSchemesPage() {
           <div style={{ textAlign: 'center', padding: 28, color: 'var(--color-text-secondary)' }}>
             <p style={{ margin: '0 0 12px' }}>
               {hi
-                ? 'इस फ़िल्टर के लिए अभी कोई मंडी भाव उपलब्ध नहीं है। कोई नकली रेट नहीं दिखाया जाता — कृपया राज्य/फसल बदलें या नीचे आधिकारिक पोर्टल खोलें।'
+                ? 'इस फ़िल्टर के लिए अभी कोई मंडी भाव उपलब्ध नहीं है। कृपया राज्य या फसल बदलें या नीचे आधिकारिक पोर्टल खोलें।'
                 : 'No mandi records matched this filter right now. Try selecting All States / All Crops or check the official portals below.'}
             </p>
             <div style={{ display: 'flex', justifyContent: 'center', gap: 10, flexWrap: 'wrap' }}>

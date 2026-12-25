@@ -169,7 +169,7 @@ export default function LiveConsultPage() {
       {payConfig && !payConfig.live_payments_active && (
         <div className="alert alert-info" style={{ marginBottom: 16 }}>
           <AlertCircle size={18} style={{ flexShrink: 0 }} />
-          <span>{payConfig.notice}</span>
+          <span>{hi ? 'टेस्ट मोड चालू है — अभी कोई वास्तविक पैसा नहीं कटेगा।' : 'Test mode active — no real money is charged.'}</span>
         </div>
       )}
 
@@ -231,8 +231,8 @@ export default function LiveConsultPage() {
             <div className="card">
               <p style={{ margin: 0, color: 'var(--color-text-secondary)' }}>
                 {hi
-                  ? 'अभी कोई सत्यापित विशेषज्ञ उपलब्ध नहीं है। हम नकली प्रोफाइल नहीं दिखाते — आप नीचे अपना प्रश्न छोड़ सकते हैं।'
-                  : 'No approved experts are currently available for this filter. We never display fake expert profiles.'}
+                  ? 'अभी कोई विशेषज्ञ उपलब्ध नहीं है — आप नीचे अपना प्रश्न छोड़ सकते हैं।'
+                  : 'No experts are available for this filter right now. You can submit your question below.'}
               </p>
             </div>
           ) : (

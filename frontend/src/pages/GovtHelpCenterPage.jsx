@@ -32,8 +32,8 @@ export default function GovtHelpCenterPage() {
         </h1>
         <p className="section-subtitle">
           {hi
-            ? 'केवल सत्यापित आधिकारिक सरकारी पोर्टल और हेल्पलाइन नंबर। हम आपकी ओर से आवेदन जमा करने का दावा नहीं करते।'
-            : 'Verified official Government of India agricultural services and helplines with one-tap calling. KRISHI DOCTOR never claims to submit applications without authorized integration.'}
+            ? 'केवल सत्यापित आधिकारिक सरकारी पोर्टल और हेल्पलाइन नंबर — एक टैप में कॉल करें।'
+            : 'Verified official Government of India agricultural services and helplines with one-tap calling.'}
         </p>
       </div>
 

@@ -150,8 +150,8 @@ export default function ScanPage() {
     if (!online) {
       setError(
         language === 'en'
-          ? 'You are offline. Fresh AI disease analysis requires an internet connection — we never display fake offline results.'
-          : 'आप ऑफलाइन हैं। नई AI बीमारी जांच के लिए इंटरनेट आवश्यक है — हम ऑफलाइन नकली परिणाम कभी नहीं दिखाते।'
+          ? 'You are offline. Please turn on internet to scan a new leaf photo.'
+          : 'आप ऑफलाइन हैं। नई फसल जांच के लिए कृपया इंटरनेट चालू करें।'
       );
       return;
     }
@@ -166,7 +166,7 @@ export default function ScanPage() {
       const result = await api.scanLeaf(fd);
       navigate(`/results/${result.id}`, { state: { initialScan: result } });
     } catch (err) {
-      setError(err.message || 'Analysis failed. Please make sure the backend server is running.');
+      setError(err.message || 'Analysis failed. Please try again in a moment.');
     } finally {
       setAnalyzing(false);
     }
@@ -177,7 +177,7 @@ export default function ScanPage() {
       <div className="section-header" style={{ marginBottom: 24 }}>
         <span className="section-eyebrow">
           <ScanLine size={15} />
-          MobileNetV3-Small AI
+          {language === 'en' ? 'AI Crop Scanner' : 'AI फसल जांच'}
         </span>
         <h1 className="section-title">{t('scanTitle')}</h1>
         <p className="section-subtitle">{t('scanSubtitle')}</p>

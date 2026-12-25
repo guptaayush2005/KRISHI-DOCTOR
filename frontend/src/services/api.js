@@ -53,10 +53,26 @@ async function request(path, options = {}) {
     headers['Content-Type'] = 'application/json';
   }
 
-  const res = await fetch(`${API_BASE}${path}`, {
-    ...options,
-    headers,
-  });
+  let res;
+  try {
+    res = await fetch(`${API_BASE}${path}`, { ...options, headers });
+  } catch (netErr) {
+    // One automatic retry helps when the cloud server is waking from idle sleep
+    if ((options.method || 'GET').toUpperCase() === 'GET' || path.startsWith('/api/auth/')) {
+      await new Promise((r) => setTimeout(r, 2500));
+      try {
+        res = await fetch(`${API_BASE}${path}`, { ...options, headers });
+      } catch {
+        const err = new Error('Could not connect to server. Please check your internet and try again in a few seconds.');
+        err.cause = netErr;
+        throw err;
+      }
+    } else {
+      const err = new Error('Could not connect to server. Please check your internet and try again in a few seconds.');
+      err.cause = netErr;
+      throw err;
+    }
+  }
 
   if (!res.ok) {
     let message = `Request failed (${res.status})`;

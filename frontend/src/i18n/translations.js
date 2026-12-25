@@ -32,7 +32,7 @@ export const CORE_TRANSLATIONS = {
     heroSubtitle: 'बस अपनी फसल की फोटो अपलोड करें और जानें उसकी बीमारी, कारण और सही उपचार।',
     heroCtaPrimary: 'अपनी फसल की जांच करें',
     heroCtaSecondary: 'जानें कैसे काम करता है',
-    heroTrust1: 'वास्तविक PyTorch AI मॉडल',
+    heroTrust1: 'स्मार्ट AI फसल जांच',
     heroTrust2: '12 भारतीय भाषाएं',
     heroTrust3: 'सुरक्षित और निःशुल्क जांच',
     heroFloatTitle: 'त्वरित पत्ती स्कैनिंग',
@@ -55,7 +55,7 @@ export const CORE_TRANSLATIONS = {
     step1Title: 'फोटो अपलोड करें',
     step1Desc: 'गैलरी से चुनें या मोबाइल कैमरे से प्रभावित पत्ती की साफ, पास से फोटो लें।',
     step2Title: 'AI विश्लेषण',
-    step2Desc: 'हमारा MobileNetV3 AI मॉडल पत्ती की गुणवत्ता जांचकर बीमारी और विश्वास स्तर की गणना करता है।',
+    step2Desc: 'हमारा AI पत्ती की गुणवत्ता जांचकर बीमारी और विश्वास स्तर की गणना करता है।',
     step3Title: 'रिपोर्ट और उपचार',
     step3Desc: 'अपनी भाषा में लक्षण, कारण, जैविक/सावधानी उपचार और PDF रिपोर्ट पाएं।',
 
@@ -179,7 +179,7 @@ export const CORE_TRANSLATIONS = {
     authRegisterBtn: 'खाता बनाएं',
     authNoAccount: 'नया खाता बनाना है?',
     authHaveAccount: 'पहले से खाता है?',
-    authGoogleNote: 'Google Sign-In के लिए backend/.env और frontend/.env में Google Client ID जोड़ें।',
+    authGoogleNote: '',
 
     profileTitle: 'मेरी प्रोफाइल',
     profileLangLabel: 'पसंदीदा भाषा',
@@ -265,7 +265,7 @@ export const CORE_TRANSLATIONS = {
     heroSubtitle: 'Simply upload a photo of your crop leaf to identify possible diseases, causes, and recommended treatments.',
     heroCtaPrimary: 'Check Your Crop Now',
     heroCtaSecondary: 'See How It Works',
-    heroTrust1: 'Real PyTorch AI Model',
+    heroTrust1: 'Smart AI Crop Check',
     heroTrust2: '12 Indian Languages',
     heroTrust3: 'Private & Responsible Guidance',
     heroFloatTitle: 'Instant Leaf Screening',
@@ -288,7 +288,7 @@ export const CORE_TRANSLATIONS = {
     step1Title: 'Upload a Leaf Photo',
     step1Desc: 'Choose from gallery, drag-and-drop, or capture a clear close-up directly with your mobile camera.',
     step2Title: 'AI Image Analysis',
-    step2Desc: 'Our MobileNetV3 model checks image quality, verifies plant presence, and calculates disease probability.',
+    step2Desc: 'Our AI checks image quality, verifies plant presence, and calculates disease probability.',
     step3Title: 'Actionable Report',
     step3Desc: 'Read symptoms, causes, organic & safe management options, and download or print your PDF report.',
 
@@ -412,7 +412,7 @@ export const CORE_TRANSLATIONS = {
     authRegisterBtn: 'Create Account',
     authNoAccount: 'New to KRISHI DOCTOR?',
     authHaveAccount: 'Already have an account?',
-    authGoogleNote: 'Configure Google Client ID in backend/.env and frontend/.env to enable Google Sign-In.',
+    authGoogleNote: '',
 
     profileTitle: 'My Profile',
     profileLangLabel: 'Preferred Language',

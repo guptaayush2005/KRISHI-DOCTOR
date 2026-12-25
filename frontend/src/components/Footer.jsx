@@ -79,7 +79,7 @@ export default function Footer() {
           }}
         >
           <span>{t('footerCopyright')}</span>
-          <span>Powered by PyTorch MobileNetV3 • FastAPI • Open-Meteo</span>
+          <span>Digital Agriculture Platform • Made for Indian Farmers</span>
         </div>
       </div>
     </footer>

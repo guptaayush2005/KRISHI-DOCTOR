@@ -192,15 +192,11 @@ export default function AuthPage() {
           </button>
         </form>
 
-        <div style={{ margin: '18px 0', textAlign: 'center', fontSize: '0.85rem', color: 'var(--color-text-muted)' }}>
-          {GOOGLE_CLIENT_ID ? (
+        {GOOGLE_CLIENT_ID && (
+          <div style={{ margin: '18px 0', textAlign: 'center' }}>
             <div ref={googleBtnRef} style={{ display: 'flex', justifyContent: 'center' }} />
-          ) : (
-            <div className="alert alert-info" style={{ fontSize: '0.82rem', textAlign: 'left' }}>
-              {t('authGoogleNote')}
-            </div>
-          )}
-        </div>
+          </div>
+        )}
 
         <p style={{ margin: 0, textAlign: 'center', fontSize: '0.92rem', color: 'var(--color-text-secondary)' }}>
           {mode === 'login' ? t('authNoAccount') : t('authHaveAccount')}{' '}
