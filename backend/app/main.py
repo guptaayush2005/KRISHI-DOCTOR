@@ -13,7 +13,7 @@ from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, Query, 
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
-from sqlalchemy import desc, text
+from sqlalchemy import desc, func, or_, text
 from sqlalchemy.orm import Session
 
 logger = logging.getLogger("krishi_doctor")
@@ -89,6 +89,26 @@ async def lifespan(_app: FastAPI):
             ensure_seed_articles(seed_db)
             ensure_govt_seed(seed_db)
             get_or_create_commission(seed_db)
+            # Secure env-only admin bootstrap (never hardcodes passwords in code!)
+            adm_id = os.getenv("ADMIN_ID", "").strip()
+            adm_pw = os.getenv("ADMIN_PASSWORD", "")
+            if adm_id and len(adm_pw) >= 8:
+                adm_email = adm_id.lower() if "@" in adm_id else f"{adm_id.lower()}@admin.krishidoctor"
+                existing_adm = seed_db.query(User).filter(
+                    (User.email == adm_email) | ((User.role == "admin") & (User.name == adm_id))
+                ).first()
+                if not existing_adm:
+                    seed_db.add(User(
+                        name=adm_id,
+                        email=adm_email,
+                        password_hash=hash_password(adm_pw),
+                        auth_provider="local",
+                        role="admin",
+                        is_active=True,
+                        preferred_language="hi",
+                    ))
+                    seed_db.commit()
+                    logger.info("Bootstrapped admin account for ID '%s' from environment.", adm_id)
     except Exception as exc:
         logger.warning("Seed warning: %s", exc)
     try:
@@ -370,12 +390,18 @@ def register_user(payload: RegisterRequest, db: Session = Depends(get_db)):
 
 @app.post("/api/auth/login", response_model=AuthResponse)
 def login_user(payload: LoginRequest, db: Session = Depends(get_db)):
-    email = payload.email.strip().lower()
-    user = db.query(User).filter(User.email == email).first()
+    ident = payload.email.strip().lower()
+    user = db.query(User).filter(
+        or_(
+            func.lower(User.email) == ident,
+            func.lower(User.email) == f"{ident}@admin.krishidoctor",
+            (User.role == "admin") & (func.lower(User.name) == ident),
+        )
+    ).first()
     if not user or not verify_password(payload.password, user.password_hash):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid email or password.",
+            detail="Invalid email/ID or password.",
         )
     if not user.is_active:
         raise HTTPException(

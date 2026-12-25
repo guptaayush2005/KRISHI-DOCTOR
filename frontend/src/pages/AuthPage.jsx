@@ -63,7 +63,15 @@ export default function AuthPage() {
     try {
       clearSessionAlert?.();
       if (mode === 'login') {
-        await login(email, password);
+        const loggedUser = await login(email, password);
+        if (loggedUser?.role === 'admin') {
+          navigate('/admin');
+          return;
+        }
+        if (loggedUser?.role === 'expert') {
+          navigate('/expert/dashboard');
+          return;
+        }
       } else {
         await register({
           name,
@@ -128,13 +136,13 @@ export default function AuthPage() {
           )}
 
           <div className="field">
-            <label htmlFor="auth-email">{t('authEmail')}</label>
+            <label htmlFor="auth-email">{mode === 'login' ? (language !== 'en' ? 'ईमेल या एडमिन आईडी (Email / Admin ID)' : 'Email or Admin ID') : t('authEmail')}</label>
             <input
               id="auth-email"
-              type="email"
+              type={mode === 'login' ? 'text' : 'email'}
               className="input"
               required
-              autoComplete="email"
+              autoComplete="username"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
             />

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
 import { Bell, Check, Settings, X } from 'lucide-react';
 import { api } from '../services/api';
@@ -71,15 +72,15 @@ export default function NotificationsBell() {
         };
 
   return (
-    <div style={{ position: 'relative' }}>
+    <div style={{ position: 'relative', flexShrink: 0 }}>
       <button
         type="button"
         onClick={handleOpen}
         aria-label="Notifications"
         style={{
           position: 'relative',
-          width: 38,
-          height: 38,
+          width: 36,
+          height: 36,
           borderRadius: 10,
           border: '1px solid var(--color-border)',
           background: '#fff',
@@ -113,102 +114,162 @@ export default function NotificationsBell() {
         )}
       </button>
 
-      {open && (
-        <div
-          className="card"
-          style={{
-            position: 'absolute',
-            right: 0,
-            top: 46,
-            width: 'min(340px, 88vw)',
-            maxHeight: 420,
-            overflowY: 'auto',
-            zIndex: 60,
-            padding: 14,
-            boxShadow: 'var(--shadow-lg)',
-          }}
-        >
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
-            <strong style={{ color: 'var(--color-primary)', fontSize: '0.96rem' }}>
-              {language === 'en' ? 'Notifications' : 'सूचनाएं'}
-            </strong>
-            <div style={{ display: 'flex', gap: 6 }}>
-              <button
-                type="button"
-                className="btn btn-ghost btn-sm"
-                style={{ padding: 6 }}
-                onClick={() => setShowPrefs((v) => !v)}
-                aria-label="Notification preferences"
+      {open &&
+        createPortal(
+          <div
+            onClick={() => setOpen(false)}
+            style={{
+              position: 'fixed',
+              inset: 0,
+              zIndex: 120,
+              background: 'rgba(15, 23, 42, 0.28)',
+              display: 'flex',
+              alignItems: 'flex-start',
+              justifyContent: 'flex-end',
+              padding: 'calc(var(--nav-height) + 8px) 12px 16px',
+            }}
+          >
+            <div
+              role="dialog"
+              aria-label="Notifications"
+              onClick={(e) => e.stopPropagation()}
+              style={{
+                width: '100%',
+                maxWidth: 400,
+                maxHeight: '72vh',
+                overflowY: 'auto',
+                background: '#fff',
+                border: '1px solid var(--color-border)',
+                borderRadius: 18,
+                padding: 16,
+                boxShadow: '0 20px 50px rgba(20, 83, 45, 0.22)',
+              }}
+            >
+              <div
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  paddingBottom: 10,
+                  marginBottom: 12,
+                  borderBottom: '1px solid var(--color-border)',
+                }}
               >
-                <Settings size={15} />
-              </button>
-              <button
-                type="button"
-                className="btn btn-ghost btn-sm"
-                style={{ padding: 6 }}
-                onClick={() => setOpen(false)}
-                aria-label="Close notifications"
-              >
-                <X size={15} />
-              </button>
-            </div>
-          </div>
-
-          {showPrefs && prefs ? (
-            <div style={{ display: 'grid', gap: 8 }}>
-              {Object.entries(prefLabels).map(([key, label]) => (
-                <label
-                  key={key}
-                  style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.86rem', padding: '6px 4px', cursor: 'pointer' }}
-                >
-                  <span>{label}</span>
-                  <input type="checkbox" checked={Boolean(prefs[key])} onChange={() => togglePref(key)} />
-                </label>
-              ))}
-            </div>
-          ) : items.length === 0 ? (
-            <p style={{ margin: '12px 0', fontSize: '0.88rem', color: 'var(--color-text-muted)' }}>
-              {language === 'en' ? 'No alerts right now.' : 'अभी कोई नई सूचना नहीं है।'}
-            </p>
-          ) : (
-            <div style={{ display: 'grid', gap: 8 }}>
-              {items.map((n) => (
-                <div
-                  key={n.id}
-                  style={{
-                    padding: 10,
-                    borderRadius: 12,
-                    background: n.is_read ? 'var(--color-surface-alt)' : 'var(--color-primary-soft)',
-                    border: '1px solid var(--color-border)',
-                  }}
-                >
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 6 }}>
-                    <strong style={{ fontSize: '0.86rem', color: 'var(--color-primary)' }}>{n.title}</strong>
-                    {!n.is_read && (
-                      <button
-                        type="button"
-                        onClick={() => handleMarkRead(n.id)}
-                        style={{ border: 'none', background: 'none', cursor: 'pointer', color: 'var(--color-primary)', padding: 2 }}
-                        title="Mark read"
-                      >
-                        <Check size={14} />
-                      </button>
-                    )}
-                  </div>
-                  <p style={{ margin: '4px 0 6px', fontSize: '0.8rem', color: 'var(--color-text-secondary)' }}>
-                    {n.message}
-                  </p>
-                  {n.link_path && (
-                    <Link to={n.link_path} onClick={() => setOpen(false)} style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--color-primary)' }}>
-                      {language === 'en' ? 'Open →' : 'देखें →'}
-                    </Link>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <Bell size={18} color="var(--color-primary)" />
+                  <strong style={{ color: 'var(--color-primary)', fontSize: '1rem' }}>
+                    {language === 'en' ? 'Notifications' : 'सूचनाएं'}
+                  </strong>
+                  {unread > 0 && (
+                    <span className="badge badge-diseased" style={{ fontSize: '0.7rem' }}>
+                      {unread}
+                    </span>
                   )}
                 </div>
-              ))}
+                <div style={{ display: 'flex', gap: 4 }}>
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-sm"
+                    style={{ padding: 6 }}
+                    onClick={() => setShowPrefs((v) => !v)}
+                    aria-label="Notification preferences"
+                  >
+                    <Settings size={16} />
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-sm"
+                    style={{ padding: 6 }}
+                    onClick={() => setOpen(false)}
+                    aria-label="Close notifications"
+                  >
+                    <X size={18} />
+                  </button>
+                </div>
+              </div>
+
+              {showPrefs && prefs ? (
+                <div style={{ display: 'grid', gap: 8 }}>
+                  {Object.entries(prefLabels).map(([key, label]) => (
+                    <label
+                      key={key}
+                      style={{
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        fontSize: '0.9rem',
+                        padding: '8px 6px',
+                        borderRadius: 10,
+                        background: 'var(--color-surface-alt)',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      <span>{label}</span>
+                      <input type="checkbox" checked={Boolean(prefs[key])} onChange={() => togglePref(key)} />
+                    </label>
+                  ))}
+                </div>
+              ) : items.length === 0 ? (
+                <p style={{ margin: '12px 0', fontSize: '0.9rem', color: 'var(--color-text-muted)', textAlign: 'center' }}>
+                  {language === 'en' ? 'No alerts right now.' : 'अभी कोई नई सूचना नहीं है।'}
+                </p>
+              ) : (
+                <div style={{ display: 'grid', gap: 10 }}>
+                  {items.map((n) => (
+                    <div
+                      key={n.id}
+                      style={{
+                        padding: 12,
+                        borderRadius: 14,
+                        background: n.is_read ? 'var(--color-surface-alt)' : 'var(--color-primary-soft)',
+                        border: `1px solid ${n.is_read ? 'var(--color-border)' : 'var(--color-primary-border)'}`,
+                        borderLeft: `4px solid ${n.is_read ? 'var(--color-border-strong)' : 'var(--color-primary)'}`,
+                      }}
+                    >
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 }}>
+                        <strong style={{ fontSize: '0.9rem', color: 'var(--color-primary)', lineHeight: 1.35 }}>
+                          {n.title}
+                        </strong>
+                        {!n.is_read && (
+                          <button
+                            type="button"
+                            onClick={() => handleMarkRead(n.id)}
+                            style={{
+                              border: 'none',
+                              background: '#fff',
+                              borderRadius: 8,
+                              cursor: 'pointer',
+                              color: 'var(--color-primary)',
+                              padding: 4,
+                              flexShrink: 0,
+                            }}
+                            title="Mark read"
+                          >
+                            <Check size={14} />
+                          </button>
+                        )}
+                      </div>
+                      <p style={{ margin: '6px 0 8px', fontSize: '0.84rem', color: 'var(--color-text-secondary)', lineHeight: 1.45 }}>
+                        {n.message}
+                      </p>
+                      {n.link_path && (
+                        <Link
+                          to={n.link_path}
+                          onClick={() => setOpen(false)}
+                          className="btn btn-outline btn-sm"
+                          style={{ padding: '4px 10px', fontSize: '0.78rem' }}
+                        >
+                          {language === 'en' ? 'Open →' : 'देखें →'}
+                        </Link>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
-          )}
-        </div>
-      )}
+          </div>,
+          document.body
+        )}
     </div>
   );
 }

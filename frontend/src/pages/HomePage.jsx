@@ -308,7 +308,7 @@ export default function HomePage() {
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, fontSize: '0.82rem', color: 'var(--color-primary)', fontWeight: 600 }}>
                   <span className="badge badge-healthy">v1.0</span>
                   <span className="badge badge-healthy">~13 MB</span>
-                  <span className="badge badge-healthy">Android 7.0+</span>
+                  <span className="badge badge-healthy">Android 8.0+</span>
                   <span className="badge badge-healthy">{hi ? 'मुफ़्त' : 'Free'}</span>
                 </div>
               </div>

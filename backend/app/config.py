@@ -13,7 +13,7 @@ JWT_SECRET_KEY = os.getenv("JWT_SECRET_KEY", "krishi-doctor-dev-secret-change-in
 JWT_ALGORITHM = "HS256"
 JWT_EXPIRE_HOURS = int(os.getenv("JWT_EXPIRE_HOURS", "168"))
 
-CORS_ORIGINS = [
+_base_origins = [
     origin.strip()
     for origin in os.getenv(
         "CORS_ORIGINS",
@@ -21,6 +21,9 @@ CORS_ORIGINS = [
     ).split(",")
     if origin.strip()
 ]
+# Always allow Capacitor Android/iOS native WebView origins so the installed APK works seamlessly!
+_capacitor_origins = ["https://localhost", "http://localhost", "capacitor://localhost"]
+CORS_ORIGINS = list(dict.fromkeys(_base_origins + _capacitor_origins))
 
 MAX_UPLOAD_MB = int(os.getenv("MAX_UPLOAD_MB", "10"))
 MAX_UPLOAD_BYTES = MAX_UPLOAD_MB * 1024 * 1024

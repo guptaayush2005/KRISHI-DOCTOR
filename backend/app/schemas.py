@@ -13,7 +13,8 @@ class RegisterRequest(BaseModel):
 
 
 class LoginRequest(BaseModel):
-    email: EmailStr
+    # Accepts email OR plain Admin ID (e.g., "Ayushk") — never bypasses password check
+    email: str = Field(..., min_length=2, max_length=255)
     password: str = Field(..., min_length=1, max_length=128)
 
 
