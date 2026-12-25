@@ -738,3 +738,42 @@ class PestScan(Base):
     model_version_tag = Column(String(80), nullable=True)
     notes = Column(Text, nullable=True)
     created_at = Column(DateTime(timezone=True), default=utcnow, nullable=False, index=True)
+
+
+# ============================================================
+# WAVE 4: NUTRIENT DEFICIENCY INTELLIGENCE TABLES
+# ============================================================
+
+class NutrientCatalog(Base):
+    __tablename__ = "nutrient_catalog"
+
+    id = Column(Integer, primary_key=True, index=True)
+    nutrient_key = Column(String(40), unique=True, nullable=False, index=True)
+    symbol = Column(String(8), nullable=False)
+    name_en = Column(String(120), nullable=False)
+    name_hi = Column(String(120), nullable=False)
+    group_type = Column(String(24), nullable=False)  # primary_macro | secondary_macro | micro
+    mobility = Column(String(32), nullable=False)  # mobile | immobile
+    support_status = Column(String(24), nullable=False, default="coming_soon", index=True)
+    affected_crops_json = Column(Text, nullable=False, default="[]")
+    symptoms_en = Column(Text, nullable=False)
+    symptoms_hi = Column(Text, nullable=False)
+    causes_en = Column(Text, nullable=False)
+    prevention_json = Column(Text, nullable=False, default="[]")
+    reference_source = Column(String(240), nullable=False)
+    verified_at = Column(String(32), nullable=True)
+
+
+class NutrientScan(Base):
+    __tablename__ = "nutrient_scans"
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=True, index=True)
+    guest_id = Column(String(120), nullable=True, index=True)
+    image_filename = Column(String(255), nullable=False)
+    status = Column(String(40), nullable=False, default="model_pending")  # model_pending | not_plant | detected
+    predicted_nutrient_key = Column(String(40), nullable=True)
+    confidence = Column(Float, nullable=False, default=0.0)
+    model_version_tag = Column(String(80), nullable=True)
+    notes = Column(Text, nullable=True)
+    created_at = Column(DateTime(timezone=True), default=utcnow, nullable=False, index=True)

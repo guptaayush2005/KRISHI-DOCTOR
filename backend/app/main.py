@@ -63,6 +63,8 @@ from .mandi_and_schemes_routes import router as mandi_schemes_router
 from .nearby_stores_routes import router as nearby_stores_router
 from .wave23_routes import router as wave23_router
 from .wave23_seed import ensure_wave23_seed
+from .wave45_routes import router as wave45_router
+from .wave45_seed import ensure_wave45_seed
 from .paid_consult_routes import get_or_create_commission, router as paid_consult_router
 from .phase3_routes import router as phase3_router
 from .phase3_services import build_leaf_intelligence
@@ -96,6 +98,7 @@ async def lifespan(_app: FastAPI):
             get_or_create_commission(seed_db)
             ensure_global_catalog_seed(seed_db)
             ensure_wave23_seed(seed_db)
+            ensure_wave45_seed(seed_db)
             # Secure env-only admin bootstrap (never hardcodes passwords in code!)
             adm_id = os.getenv("ADMIN_ID", "").strip()
             adm_pw = os.getenv("ADMIN_PASSWORD", "")
@@ -212,6 +215,7 @@ app.include_router(mandi_schemes_router)
 app.include_router(nearby_stores_router)
 app.include_router(catalog_router)
 app.include_router(wave23_router)
+app.include_router(wave45_router)
 
 
 UPLOAD_DIR.mkdir(parents=True, exist_ok=True)

@@ -30,6 +30,8 @@ const GlobalCropsPage = lazy(() => import('./pages/GlobalCropsPage'));
 const FruitsVegetablesPage = lazy(() => import('./pages/FruitsVegetablesPage'));
 const PestScannerPage = lazy(() => import('./pages/PestScannerPage'));
 const PestLibraryPage = lazy(() => import('./pages/PestLibraryPage'));
+const NutrientsPage = lazy(() => import('./pages/NutrientsPage'));
+const UnifiedScannerPage = lazy(() => import('./pages/UnifiedScannerPage'));
 const ExpertAuthPage = lazy(() => import('./pages/ExpertAuthPage'));
 const ExpertDashboardPage = lazy(() => import('./pages/ExpertDashboardPage'));
 const LiveConsultPage = lazy(() => import('./pages/LiveConsultPage'));
@@ -99,6 +101,8 @@ export default function App() {
                 <Route path="/fruits-veg" element={<FruitsVegetablesPage />} />
                 <Route path="/pests" element={<PestScannerPage />} />
                 <Route path="/pest-library" element={<PestLibraryPage />} />
+                <Route path="/nutrients" element={<NutrientsPage />} />
+                <Route path="/unified-scan" element={<UnifiedScannerPage />} />
                 <Route path="/transparency" element={<TransparencyPage />} />
                 <Route path="/advisory" element={<IntelligencePage />} />
                 <Route path="/ecosystem" element={<EcosystemPage />} />

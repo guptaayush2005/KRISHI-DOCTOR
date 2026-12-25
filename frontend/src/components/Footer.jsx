@@ -46,6 +46,8 @@ export default function Footer() {
               <li><Link to="/fruits-veg">Fruits &amp; Vegetables Hub</Link></li>
               <li><Link to="/pests">AI Pest Scanner</Link></li>
               <li><Link to="/pest-library">Pest Information Library</Link></li>
+              <li><Link to="/nutrients">Nutrient Deficiency Hub</Link></li>
+              <li><Link to="/unified-scan">Unified Global AI Scanner</Link></li>
               <li><Link to="/transparency">AI Model Transparency</Link></li>
               <li><Link to="/monitoring">Crop Monitoring</Link></li>
               <li><Link to="/advisory">Weather & Soil Hub</Link></li>

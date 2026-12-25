@@ -1,0 +1,379 @@
+"""Wave 4 (Nutrient Deficiency), Wave 5 (Grounded RAG Assistant), & Unified Global AI Scanner routes."""
+
+import json
+import re
+from typing import Optional
+
+import requests
+from fastapi import APIRouter, Depends, File, Form, Header, HTTPException, Query, UploadFile
+from pydantic import BaseModel, Field
+from sqlalchemy import desc
+from sqlalchemy.orm import Session
+
+from .auth import get_optional_user
+from .config import GEMINI_API_KEY, GEMINI_MODEL, SUPPORTED_LANGUAGES, normalize_lang
+from .database import get_db
+from .disease_kb import DISEASE_PROFILES, build_base_report, get_crop_name, get_disease_name, get_disclaimer
+from .ml_service import predict_leaf_image, save_optimized_image, validate_and_open_image
+from .models import (
+    ChatMessage,
+    CropCatalog,
+    KnowledgeArticle,
+    ModelVersion,
+    NutrientCatalog,
+    NutrientScan,
+    PestCatalog,
+    User,
+)
+
+router = APIRouter()
+
+LANG_NAME_MAP = {l["code"]: l["name"] for l in SUPPORTED_LANGUAGES}
+
+
+def _serialize_nutrient(n: NutrientCatalog) -> dict:
+    return {
+        "nutrient_key": n.nutrient_key,
+        "symbol": n.symbol,
+        "name_en": n.name_en,
+        "name_hi": n.name_hi,
+        "group_type": n.group_type,
+        "mobility": n.mobility,
+        "support_status": n.support_status,
+        "affected_crops": json.loads(n.affected_crops_json or "[]"),
+        "symptoms_en": n.symptoms_en,
+        "symptoms_hi": n.symptoms_hi,
+        "causes_en": n.causes_en,
+        "prevention": json.loads(n.prevention_json or "[]"),
+        "reference_source": n.reference_source,
+        "verified_at": n.verified_at,
+    }
+
+
+@router.get("/api/nutrients/catalog")
+def list_nutrient_catalog(
+    group_type: Optional[str] = Query(None),
+    search: Optional[str] = Query(None),
+    db: Session = Depends(get_db),
+):
+    rows = db.query(NutrientCatalog).order_by(NutrientCatalog.id.asc()).all()
+    counts = {
+        "total": len(rows),
+        "trained": sum(1 for r in rows if r.support_status == "trained"),
+        "in_testing": sum(1 for r in rows if r.support_status == "in_testing"),
+        "coming_soon": sum(1 for r in rows if r.support_status == "coming_soon"),
+    }
+    needle = (search or "").strip().lower()
+    items = []
+    for r in rows:
+        if group_type and r.group_type != group_type:
+            continue
+        crops = json.loads(r.affected_crops_json or "[]")
+        if needle and not (
+            needle in r.name_en.lower()
+            or needle in r.name_hi.lower()
+            or needle in r.symbol.lower()
+            or needle in r.symptoms_en.lower()
+            or any(needle in c for c in crops)
+        ):
+            continue
+        items.append(_serialize_nutrient(r))
+
+    return {
+        "counts": counts,
+        "model_ready": False,
+        "disclaimer": (
+            "Visual leaf symptoms alone cannot confirm soil nutrient deficiencies with certainty. "
+            "Dedicated AI nutrient-deficiency image models are COMING SOON pending GPU training on CC BY 4.0 datasets. "
+            "Always confirm with a Soil Health Card / laboratory soil test before applying fertilizers."
+        ),
+        "nutrients": items,
+    }
+
+
+@router.post("/api/nutrients/scan")
+async def scan_nutrient_photo(
+    file: UploadFile = File(...),
+    x_guest_id: Optional[str] = Header(default=None),
+    user: Optional[User] = Depends(get_optional_user),
+    db: Session = Depends(get_db),
+):
+    raw_bytes = await file.read()
+    try:
+        img, _fmt = validate_and_open_image(raw_bytes, file.filename or "nutrient.jpg")
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+    saved_filename = save_optimized_image(img)
+    pred = predict_leaf_image(img)
+    guest_id = (x_guest_id or "").strip()[:120] or None
+
+    if pred["status"] == "not_plant":
+        status_val = "not_plant"
+        notes = "Wrong photo detected — image does not clearly show a plant leaf."
+    else:
+        status_val = "model_pending"
+        notes = (
+            "No trained nutrient-deficiency vision model is deployed yet (0/11 trained). "
+            "Visual yellowing can also be caused by disease, waterlogging, or root stress — "
+            "do NOT guess NPK doses from a photo alone. Please use the Soil Health Card tool or consult a KVK expert."
+        )
+
+    ns = NutrientScan(
+        user_id=user.id if user else None,
+        guest_id=guest_id,
+        image_filename=saved_filename,
+        status=status_val,
+        predicted_nutrient_key=None,
+        confidence=0.0,
+        model_version_tag="nutrient-pending",
+        notes=notes,
+    )
+    db.add(ns)
+    db.commit()
+    db.refresh(ns)
+
+    return {
+        "id": ns.id,
+        "image_url": f"/uploads/{ns.image_filename}",
+        "status": ns.status,
+        "predicted_nutrient_key": None,
+        "confidence_pct": 0.0,
+        "notes": ns.notes,
+        "created_at": ns.created_at.isoformat() if ns.created_at else None,
+    }
+
+
+@router.get("/api/nutrients/scans")
+def list_nutrient_scans(
+    x_guest_id: Optional[str] = Header(default=None),
+    user: Optional[User] = Depends(get_optional_user),
+    db: Session = Depends(get_db),
+):
+    guest_id = (x_guest_id or "").strip()[:120] or None
+    q = db.query(NutrientScan)
+    if user:
+        q = q.filter(NutrientScan.user_id == user.id)
+    elif guest_id:
+        q = q.filter(NutrientScan.user_id.is_(None), NutrientScan.guest_id == guest_id)
+    else:
+        return {"count": 0, "scans": []}
+    rows = q.order_by(desc(NutrientScan.created_at)).limit(50).all()
+    return {
+        "count": len(rows),
+        "scans": [
+            {
+                "id": r.id,
+                "image_url": f"/uploads/{r.image_filename}",
+                "status": r.status,
+                "notes": r.notes,
+                "created_at": r.created_at.isoformat() if r.created_at else None,
+            }
+            for r in rows
+        ],
+    }
+
+
+# ============================================================
+# WAVE 5: GROUNDED RAG AI FARMER ASSISTANT (15 GLOBAL LANGS)
+# ============================================================
+
+class RagChatRequest(BaseModel):
+    message: str = Field(..., min_length=2, max_length=2000)
+    session_id: str = Field(default="rag-default", max_length=120)
+    language: str = Field(default="hi", max_length=10)
+
+
+def _retrieve_verified_context(query: str, db: Session) -> tuple[list[dict], list[str]]:
+    tokens = {t for t in re.findall(r"[a-zA-Z\u0900-\u097F]+", query.lower()) if len(t) >= 3}
+    sources: list[dict] = []
+    snippets: list[str] = []
+
+    # 1. Disease KB matches
+    for key, prof in DISEASE_PROFILES.items():
+        hay = (key + " " + prof.get("crop_key", "") + " " + str(prof.get("en", {}).get("name", "")) + " " + str(prof.get("hi", {}).get("name", ""))).lower()
+        if any(tok in hay for tok in tokens) and len(sources) < 3:
+            en_name = prof.get("en", {}).get("name", key)
+            sources.append({
+                "type": "disease_kb",
+                "title": en_name,
+                "reference": "KRISHI DOCTOR Verified Disease KB (PlantVillage / ICAR / Extension)",
+            })
+            snippets.append(f"[Disease: {en_name}] {prof.get('en', {}).get('summary', '')}")
+
+    # 2. Pest Catalog matches
+    for p in db.query(PestCatalog).all():
+        hay = f"{p.pest_key} {p.name_en} {p.name_hi} {p.scientific_name or ''} {p.symptoms_en or ''} {p.affected_crops_json}".lower()
+        if any(tok in hay for tok in tokens) and len(sources) < 6:
+            sources.append({
+                "type": "pest_catalog",
+                "title": f"{p.name_en} ({p.name_hi})",
+                "reference": p.reference_source or "FAO / ICAR IPM Guide",
+            })
+            prev = "; ".join(json.loads(p.prevention_json or "[]")[:3])
+            snippets.append(f"[Pest: {p.name_en}] Symptoms: {p.symptoms_en} Prevention: {prev}")
+
+    # 3. Nutrient Catalog matches
+    for n in db.query(NutrientCatalog).all():
+        hay = f"{n.nutrient_key} {n.symbol.lower()} {n.name_en} {n.name_hi} {n.symptoms_en}".lower()
+        if (any(tok in hay for tok in tokens) or re.search(rf"\b{re.escape(n.symbol.lower())}\b", query.lower())) and len(sources) < 8:
+            sources.append({
+                "type": "nutrient_catalog",
+                "title": f"{n.name_en} ({n.symbol})",
+                "reference": n.reference_source,
+            })
+            prev = "; ".join(json.loads(n.prevention_json or "[]")[:3])
+            snippets.append(f"[Nutrient: {n.name_en}] Symptoms: {n.symptoms_en} Guidance: {prev}")
+
+    # 4. Published Knowledge Articles
+    for a in db.query(KnowledgeArticle).filter(KnowledgeArticle.is_published.is_(True)).all():
+        hay = f"{a.title_en} {a.title_hi} {a.summary_en}".lower()
+        if any(tok in hay for tok in tokens) and len(sources) < 9:
+            sources.append({
+                "type": "knowledge_article",
+                "title": a.title_en,
+                "reference": a.source_name or "Verified Agricultural Reference",
+                "url": a.source_url,
+            })
+            snippets.append(f"[Article: {a.title_en}] {a.summary_en}")
+
+    return sources, snippets
+
+
+@router.post("/api/assistant/rag")
+def rag_farmer_assistant(
+    payload: RagChatRequest,
+    user: Optional[User] = Depends(get_optional_user),
+    db: Session = Depends(get_db),
+):
+    lang = normalize_lang(payload.language)
+    lang_name = LANG_NAME_MAP.get(lang, "Hindi")
+    sources, snippets = _retrieve_verified_context(payload.message, db)
+    context_block = "\n".join(snippets) if snippets else "No exact entry matched; answer cautiously using general FAO/ICAR safe farming principles without inventing pesticide doses."
+
+    reply_text = ""
+    engine = "grounded_rag_kb"
+
+    if GEMINI_API_KEY:
+        try:
+            prompt = (
+                f"You are KRISHI DOCTOR (NEXTAAPX), a responsible multilingual agricultural assistant. "
+                f"Respond strictly in {lang_name}. Use ONLY the verified agricultural context below when citing specifics. "
+                f"NEVER invent pesticide dosages or claim guaranteed diagnoses. Recommend consulting local KVK/experts before chemical sprays.\n\n"
+                f"VERIFIED CONTEXT:\n{context_block}\n\n"
+                f"FARMER QUESTION:\n{payload.message}"
+            )
+            r = requests.post(
+                f"https://generativelanguage.googleapis.com/v1beta/models/{GEMINI_MODEL}:generateContent?key={GEMINI_API_KEY}",
+                json={"contents": [{"parts": [{"text": prompt}]}]},
+                timeout=18,
+            )
+            if r.status_code == 200:
+                cands = r.json().get("candidates") or []
+                if cands:
+                    reply_text = cands[0].get("content", {}).get("parts", [{}])[0].get("text", "").strip()
+                    engine = f"rag_gemini_{GEMINI_MODEL}"
+        except Exception:
+            reply_text = ""
+
+    if not reply_text:
+        if snippets:
+            header = "Verified Agricultural Knowledge Retrieved:\n\n" if lang != "hi" else "सत्यापित कृषि जानकारी (Verified Sources):\n\n"
+            reply_text = header + "\n\n".join(snippets[:4]) + "\n\n" + get_disclaimer(lang)
+        else:
+            reply_text = (
+                (
+                    "I could not match a specific verified disease, pest, or nutrient entry for that question. "
+                    "Please mention the crop name and visible symptoms (or upload a clear leaf photo), and consult your local KVK expert before applying chemicals."
+                )
+                if lang != "hi"
+                else (
+                    "इस प्रश्न के लिए कोई सटीक सत्यापित रोग, कीट या पोषक-तत्व रिकॉर्ड नहीं मिला। "
+                    "कृपया फसल का नाम और पत्तियों के लक्षण लिखें (या साफ़ पत्ती की फोटो स्कैन करें)। दवाइयों से पहले नजदीकी KVK विशेषज्ञ से सलाह लें।"
+                )
+            )
+
+    db.add(ChatMessage(user_id=user.id if user else None, session_id=payload.session_id, language=lang, role="user", content=payload.message))
+    db.add(ChatMessage(user_id=user.id if user else None, session_id=payload.session_id, language=lang, role="assistant", content=reply_text, engine=engine))
+    db.commit()
+
+    return {
+        "reply": reply_text,
+        "language": lang,
+        "engine": engine,
+        "sources": sources,
+        "supported_languages_count": len(SUPPORTED_LANGUAGES),
+    }
+
+
+# ============================================================
+# UNIFIED GLOBAL AI SCANNER (Crop + Disease + Pest + Nutrient)
+# ============================================================
+
+@router.post("/api/scan/unified")
+async def unified_ai_scan(
+    file: UploadFile = File(...),
+    language: str = Form("hi"),
+    db: Session = Depends(get_db),
+):
+    use_lang = normalize_lang(language)
+    raw_bytes = await file.read()
+    try:
+        img, _fmt = validate_and_open_image(raw_bytes, file.filename or "scan.jpg")
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+    pred = predict_leaf_image(img)
+    active_mv = db.query(ModelVersion).filter(ModelVersion.is_active.is_(True)).first()
+    status_val = pred["status"]
+
+    if status_val == "not_plant":
+        return {
+            "status": "not_plant",
+            "model_version": active_mv.version_tag if active_mv else "v1.0-mobilenetv3-15c",
+            "quality_flags": pred["quality_flags"],
+            "crop": None,
+            "disease": None,
+            "pest": {"status": "not_plant", "detected": None},
+            "nutrient": {"status": "not_plant", "detected": None},
+            "disclaimer": get_disclaimer(use_lang),
+        }
+
+    pred_key = pred["prediction_key"]
+    crop_key = pred.get("detected_crop_key")
+    report = build_base_report(pred_key, use_lang) if status_val in {"healthy", "diseased"} and pred_key in DISEASE_PROFILES else None
+    is_spider_mite = pred_key == "Tomato_Spider_mites_Two_spotted_spider_mite" and status_val == "diseased"
+
+    return {
+        "status": status_val,
+        "model_version": active_mv.version_tag if active_mv else "v1.0-mobilenetv3-15c",
+        "quality_flags": pred["quality_flags"],
+        "crop": {
+            "crop_key": crop_key,
+            "crop_name": get_crop_name(crop_key, use_lang) if crop_key else None,
+            "confidence_pct": pred.get("detected_crop_confidence", 0.0),
+        },
+        "disease": {
+            "prediction_key": pred_key,
+            "disease_name": get_disease_name(pred_key, use_lang) if status_val in {"healthy", "diseased"} else None,
+            "confidence_pct": pred["confidence_pct"],
+            "top_alternatives": pred["top_predictions"],
+            "summary": report.get("summary") if report else None,
+            "prevention": report.get("prevention", []) if report else [],
+        },
+        "pest": {
+            "status": "detected_damage" if is_spider_mite else "model_pending",
+            "detected": "Two-Spotted Spider Mite (Tomato leaf damage)" if is_spider_mite else None,
+            "note": (
+                "Matched trained v1.0 Tomato Spider Mite damage class."
+                if is_spider_mite
+                else "Dedicated multi-pest/YOLO model is COMING SOON (only Tomato Spider Mite damage is currently TRAINED)."
+            ),
+        },
+        "nutrient": {
+            "status": "model_pending",
+            "detected": None,
+            "note": "Nutrient-deficiency vision model is COMING SOON (0/11 trained). Use a Soil Health Card test to confirm NPK or micronutrients.",
+        },
+        "disclaimer": get_disclaimer(use_lang),
+    }

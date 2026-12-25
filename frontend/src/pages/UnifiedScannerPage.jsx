@@ -1,0 +1,127 @@
+import { useState } from 'react';
+import { Link } from 'react-router-dom';
+import { Bug, Camera, CheckCircle2, FlaskConical, Leaf, ScanLine, ShieldAlert, Sparkles } from 'lucide-react';
+import { api } from '../services/api';
+import { useLanguage } from '../context/LanguageContext';
+
+export default function UnifiedScannerPage() {
+  const { language } = useLanguage();
+  const hi = language !== 'en';
+  const [file, setFile] = useState(null);
+  const [preview, setPreview] = useState('');
+  const [res, setRes] = useState(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+
+  const handleFile = (f) => {
+    setError('');
+    setRes(null);
+    if (!f) return;
+    if (preview) URL.revokeObjectURL(preview);
+    setFile(f);
+    setPreview(URL.createObjectURL(f));
+  };
+
+  const runUnified = async () => {
+    if (!file) return;
+    setLoading(true);
+    setError('');
+    try {
+      const fd = new FormData();
+      fd.append('file', file);
+      fd.append('language', language);
+      setRes(await api.unifiedScan(fd));
+    } catch (e) {
+      setError(e.message || 'Scan failed');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className="container section" style={{ maxWidth: 960 }}>
+      <div className="section-header" style={{ marginBottom: 20 }}>
+        <span className="section-eyebrow">
+          <Sparkles size={14} /> {hi ? 'एकीकृत AI फसल स्कैनर' : 'Unified Global AI Scanner'}
+        </span>
+        <h1 className="section-title">
+          {hi ? 'एक फोटो से संपूर्ण जांच' : 'Crop • Disease • Pest • Nutrient Check'}
+        </h1>
+        <p className="section-subtitle">
+          {hi
+            ? 'एक ही फोटो पर क्वालिटी चेक, फसल पहचान, रोग जांच, कीट स्थिति और पोषक तत्व मॉडल स्टेटस एक साथ देखें।'
+            : 'Single photo check across image quality, crop ID, disease screening, pest status, and nutrient model availability.'}
+        </p>
+      </div>
+
+      <div className="card" style={{ marginBottom: 20 }}>
+        <input type="file" accept="image/jpeg,image/png,image/webp" className="input" style={{ marginBottom: 12 }} onChange={(e) => handleFile(e.target.files?.[0])} />
+        {preview && (
+          <div className="preview-wrap" style={{ marginBottom: 14 }}>
+            <img src={preview} alt="Unified scan preview" />
+          </div>
+        )}
+        {error && <div className="alert alert-danger" style={{ marginBottom: 12 }}>{error}</div>}
+        <button type="button" className="btn btn-primary btn-lg btn-block" disabled={!file || loading} onClick={runUnified}>
+          <ScanLine size={18} />
+          <span>{loading ? (hi ? 'जांच हो रही है...' : 'Analyzing...') : (hi ? 'संपूर्ण AI जांच शुरू करें' : 'Run Unified AI Analysis')}</span>
+        </button>
+      </div>
+
+      {res && (
+        <div style={{ display: 'grid', gap: 14 }}>
+          {res.status === 'not_plant' ? (
+            <div className="alert alert-danger">
+              <ShieldAlert size={22} style={{ flexShrink: 0 }} />
+              <div>
+                <strong>{hi ? 'गलत फोटो (Wrong Photo)' : 'Wrong Photo — Not a Crop Leaf'}</strong>
+                <p style={{ margin: '4px 0 0' }}>
+                  {hi ? 'कृपया केवल फसल या पत्ती की साफ़ फोटो अपलोड करें।' : 'Please upload a clear close-up photo of a crop leaf.'}
+                </p>
+              </div>
+            </div>
+          ) : (
+            <div className="grid-2">
+              <div className="card">
+                <h2 style={{ margin: '0 0 8px', fontSize: '1.02rem', color: 'var(--color-primary)', display: 'flex', alignItems: 'center', gap: 6 }}>
+                  <Leaf size={17} /> {hi ? 'फसल व रोग (Live v1.0)' : 'Crop & Disease (Live v1.0)'}
+                </h2>
+                <div style={{ fontSize: '0.92rem' }}>
+                  <div><strong>{hi ? 'फसल:' : 'Crop:'}</strong> {res.crop?.crop_name || '—'} ({res.crop?.confidence_pct || 0}%)</div>
+                  <div><strong>{hi ? 'रोग:' : 'Disease:'}</strong> {res.disease?.disease_name || res.status} ({res.disease?.confidence_pct || 0}%)</div>
+                  <div style={{ marginTop: 6 }}><span className="badge badge-neutral">{res.model_version}</span></div>
+                </div>
+              </div>
+
+              <div className="card">
+                <h2 style={{ margin: '0 0 8px', fontSize: '1.02rem', color: 'var(--color-primary)', display: 'flex', alignItems: 'center', gap: 6 }}>
+                  <Bug size={17} /> {hi ? 'कीट जांच (Wave 3)' : 'Pest Status (Wave 3)'}
+                </h2>
+                <p style={{ margin: 0, fontSize: '0.88rem', color: 'var(--color-text-secondary)' }}>
+                  <strong>{res.pest?.detected || res.pest?.status}:</strong> {res.pest?.note}
+                </p>
+              </div>
+
+              <div className="card">
+                <h2 style={{ margin: '0 0 8px', fontSize: '1.02rem', color: 'var(--color-primary)', display: 'flex', alignItems: 'center', gap: 6 }}>
+                  <FlaskConical size={17} /> {hi ? 'पोषक तत्व (Wave 4)' : 'Nutrient Status (Wave 4)'}
+                </h2>
+                <p style={{ margin: 0, fontSize: '0.88rem', color: 'var(--color-text-secondary)' }}>{res.nutrient?.note}</p>
+              </div>
+
+              <div className="card">
+                <h2 style={{ margin: '0 0 8px', fontSize: '1.02rem', color: 'var(--color-primary)', display: 'flex', alignItems: 'center', gap: 6 }}>
+                  <CheckCircle2 size={17} /> {hi ? 'अस्वीकरण व अगला कदम' : 'Next Steps'}
+                </h2>
+                <p style={{ margin: '0 0 10px', fontSize: '0.82rem', color: 'var(--color-text-muted)' }}>{res.disclaimer}</p>
+                <Link to="/assistant" className="btn btn-outline btn-sm">
+                  <Camera size={14} /> <span>{hi ? 'AI सहायक से पूछें' : 'Ask RAG AI Assistant'}</span>
+                </Link>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}

@@ -499,4 +499,17 @@ export const api = {
   },
   scanPest: (formData) => request('/api/pests/scan', { method: 'POST', body: formData }),
   listPestScans: () => request('/api/pests/scans'),
+
+  // Wave 4 (Nutrients), Wave 5 (Grounded RAG Assistant), & Unified Global AI Scanner
+  nutrientCatalog: ({ groupType = '', search = '' } = {}) => {
+    const params = new URLSearchParams();
+    if (groupType) params.set('group_type', groupType);
+    if (search) params.set('search', search);
+    const qs = params.toString();
+    return request(`/api/nutrients/catalog${qs ? `?${qs}` : ''}`);
+  },
+  scanNutrient: (formData) => request('/api/nutrients/scan', { method: 'POST', body: formData }),
+  listNutrientScans: () => request('/api/nutrients/scans'),
+  ragChat: (payload) => request('/api/assistant/rag', { method: 'POST', body: JSON.stringify(payload) }),
+  unifiedScan: (formData) => request('/api/scan/unified', { method: 'POST', body: formData }),
 };

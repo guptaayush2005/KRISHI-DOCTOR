@@ -136,18 +136,23 @@ export default function AssistantPage() {
     setMessages((prev) => [...prev, { id: `u-${Date.now()}`, role: 'user', content: clean }]);
     setLoading(true);
     try {
-      const res = await api.chat({
-        message: clean,
-        language,
-        session_id: sessionId,
-        context_disease: location.state?.contextDisease || null,
-        context_crop: location.state?.contextCrop || null,
-      });
+      let res;
+      try {
+        res = await api.ragChat({ message: clean, language, session_id: sessionId });
+      } catch {
+        res = await api.chat({
+          message: clean,
+          language,
+          session_id: sessionId,
+          context_disease: location.state?.contextDisease || null,
+          context_crop: location.state?.contextCrop || null,
+        });
+      }
       setEngineLabel(res.engine || '');
       const botId = `a-${Date.now()}`;
       setMessages((prev) => [
         ...prev,
-        { id: botId, role: 'assistant', content: res.reply, engine: res.engine },
+        { id: botId, role: 'assistant', content: res.reply, engine: res.engine, sources: res.sources || [] },
       ]);
       if (autoSpeak) {
         speakText(res.reply, botId);
@@ -334,6 +339,15 @@ export default function AssistantPage() {
                     <RotateCcw size={12} />
                     <span>{language === 'en' ? 'Repeat' : 'दोहराएं'}</span>
                   </button>
+                </div>
+              )}
+              {m.role === 'assistant' && m.sources?.length > 0 && (
+                <div style={{ marginTop: 8, paddingTop: 6, borderTop: '1px solid var(--color-border)', display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                  {m.sources.slice(0, 4).map((src, si) => (
+                    <span key={si} className="badge badge-neutral" style={{ fontSize: '0.72rem' }} title={src.reference}>
+                      Source: {src.title}
+                    </span>
+                  ))}
                 </div>
               )}
             </div>
