@@ -236,7 +236,8 @@ export async function initNativeShell({ navigate, onResume, onPushToken }) {
   if (!isNativeApp()) return () => {};
 
   try {
-    await StatusBar.setBackgroundColor({ color: '#14532D' });
+    await StatusBar.setOverlaysWebView({ overlay: false });
+    await StatusBar.setBackgroundColor({ color: '#FFFFFF' });
     await StatusBar.setStyle({ style: Style.Light });
   } catch {
     // ignore on unsupported WebView
@@ -265,24 +266,40 @@ export async function initNativeShell({ navigate, onResume, onPushToken }) {
     }
   });
 
-  // Register FCM Push Notifications gracefully (only succeeds when google-services.json is present)
-  try {
-    const perm = await PushNotifications.checkPermissions();
-    let receive = perm.receive;
-    if (receive === 'prompt') {
-      const req = await PushNotifications.requestPermissions();
-      receive = req.receive;
+  // Only request/register FCM Push Notifications when Firebase google-services.json
+  // is compiled into the Android app. Calling PushNotifications.register() without
+  // Firebase initialized causes a native crash right after clicking "Allow".
+  const pushConfigured = (() => {
+    try {
+      return Boolean(window.KrishiNativeBridge?.isPushConfigured?.());
+    } catch {
+      return false;
     }
-    if (receive === 'granted') {
-      await PushNotifications.register();
+  })();
+
+  if (pushConfigured) {
+    try {
       PushNotifications.addListener('registration', (token) => {
         if (token?.value && typeof onPushToken === 'function') {
           onPushToken(token.value);
         }
       });
+      PushNotifications.addListener('registrationError', () => {
+        // Ignore gracefully instead of crashing
+      });
+
+      const perm = await PushNotifications.checkPermissions();
+      let receive = perm.receive;
+      if (receive === 'prompt') {
+        const req = await PushNotifications.requestPermissions();
+        receive = req.receive;
+      }
+      if (receive === 'granted') {
+        await PushNotifications.register();
+      }
+    } catch {
+      // Gracefully skip on any push error
     }
-  } catch {
-    // Gracefully skip if google-services.json / Firebase isn't configured yet
   }
 
   return () => {

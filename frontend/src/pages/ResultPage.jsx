@@ -112,7 +112,7 @@ export default function ResultPage() {
     : isDiseased
     ? { cls: 'badge-diseased', label: t('statusDiseased'), Icon: AlertTriangle }
     : isNotPlant
-    ? { cls: 'badge-warning', label: t('statusNotPlant'), Icon: ShieldAlert }
+    ? { cls: 'badge-diseased', label: t('statusNotPlant'), Icon: ShieldAlert }
     : { cls: 'badge-warning', label: t('statusLowConf'), Icon: AlertTriangle };
 
   const StatusIcon = statusBadge.Icon;
@@ -204,64 +204,77 @@ export default function ResultPage() {
           </div>
 
           <div style={{ display: 'grid', gap: 12 }}>
-            <div style={{ background: 'var(--color-surface-alt)', padding: 14, borderRadius: 14 }}>
-              <div style={{ fontSize: '0.8rem', color: 'var(--color-text-muted)', fontWeight: 600 }}>
-                {t('resultCrop')}
-              </div>
-              <div style={{ fontSize: '1.22rem', fontWeight: 800, color: 'var(--color-primary)' }}>
-                {scan.crop_name || report.crop_name || '—'}
-              </div>
-            </div>
-
-            <div style={{ background: 'var(--color-surface-alt)', padding: 14, borderRadius: 14 }}>
-              <div style={{ fontSize: '0.8rem', color: 'var(--color-text-muted)', fontWeight: 600 }}>
-                {t('resultDisease')}
-              </div>
-              <div style={{ fontSize: '1.25rem', fontWeight: 800, color: isHealthy ? 'var(--color-primary)' : 'var(--color-text)' }}>
-                {isNotPlant
-                  ? t('statusNotPlant')
-                  : isLowConf
-                  ? t('statusLowConf')
-                  : scan.disease_name || report.disease_name || '—'}
-              </div>
-              {report.category_label && (isHealthy || isDiseased) && (
-                <span className="badge badge-neutral" style={{ marginTop: 6 }}>
-                  {t('resultCategory')}: {report.category_label}
-                </span>
-              )}
-            </div>
-
-            <div style={{ background: 'var(--color-surface-alt)', padding: 14, borderRadius: 14 }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 6 }}>
-                <span style={{ fontSize: '0.84rem', fontWeight: 700, color: 'var(--color-text-secondary)' }}>
-                  {t('resultConfidence')}
-                </span>
-                <strong style={{ color: 'var(--color-primary)', fontSize: '1.05rem' }}>{confPct}%</strong>
-              </div>
-              <div className="progress-track">
-                <div className={progressCls} style={{ width: `${Math.min(100, confPct)}%` }} />
-              </div>
-            </div>
-
-            {isDiseased && scan.severity_estimate != null && severityLabel && (
-              <div style={{ background: 'var(--color-accent-soft)', padding: 14, borderRadius: 14, border: '1px solid #fde047' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
-                  <span style={{ fontSize: '0.84rem', fontWeight: 700, color: 'var(--color-accent-dark)' }}>
-                    {t('resultSeverity')}
-                  </span>
-                  <strong style={{ color: 'var(--color-accent-dark)' }}>
-                    {severityLabel} (~{scan.severity_estimate}%)
-                  </strong>
+            {isNotPlant ? (
+              <div className="alert alert-danger" style={{ flexDirection: 'column', gap: 10, padding: 18 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '1.15rem', fontWeight: 800 }}>
+                  <ShieldAlert size={22} />
+                  <span>{t('statusNotPlant')}</span>
                 </div>
-                <small style={{ color: '#713f12' }}>{t('severityNote')}</small>
+                <p style={{ margin: 0, lineHeight: 1.55 }}>{t('notPlantMsg')}</p>
+                <Link to="/scan" className="btn btn-primary" style={{ alignSelf: 'flex-start', marginTop: 4 }}>
+                  {t('btnScanAnother')}
+                </Link>
               </div>
+            ) : (
+              <>
+                <div style={{ background: 'var(--color-surface-alt)', padding: 14, borderRadius: 14 }}>
+                  <div style={{ fontSize: '0.8rem', color: 'var(--color-text-muted)', fontWeight: 600 }}>
+                    {t('resultCrop')}
+                  </div>
+                  <div style={{ fontSize: '1.22rem', fontWeight: 800, color: 'var(--color-primary)' }}>
+                    {scan.crop_name || report.crop_name || '—'}
+                  </div>
+                </div>
+
+                <div style={{ background: 'var(--color-surface-alt)', padding: 14, borderRadius: 14 }}>
+                  <div style={{ fontSize: '0.8rem', color: 'var(--color-text-muted)', fontWeight: 600 }}>
+                    {t('resultDisease')}
+                  </div>
+                  <div style={{ fontSize: '1.25rem', fontWeight: 800, color: isHealthy ? 'var(--color-primary)' : 'var(--color-text)' }}>
+                    {isLowConf
+                      ? t('statusLowConf')
+                      : scan.disease_name || report.disease_name || '—'}
+                  </div>
+                  {report.category_label && (isHealthy || isDiseased) && (
+                    <span className="badge badge-neutral" style={{ marginTop: 6 }}>
+                      {t('resultCategory')}: {report.category_label}
+                    </span>
+                  )}
+                </div>
+
+                <div style={{ background: 'var(--color-surface-alt)', padding: 14, borderRadius: 14 }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 6 }}>
+                    <span style={{ fontSize: '0.84rem', fontWeight: 700, color: 'var(--color-text-secondary)' }}>
+                      {t('resultConfidence')}
+                    </span>
+                    <strong style={{ color: 'var(--color-primary)', fontSize: '1.05rem' }}>{confPct}%</strong>
+                  </div>
+                  <div className="progress-track">
+                    <div className={progressCls} style={{ width: `${Math.min(100, confPct)}%` }} />
+                  </div>
+                </div>
+
+                {isDiseased && scan.severity_estimate != null && severityLabel && (
+                  <div style={{ background: 'var(--color-accent-soft)', padding: 14, borderRadius: 14, border: '1px solid #fde047' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
+                      <span style={{ fontSize: '0.84rem', fontWeight: 700, color: 'var(--color-accent-dark)' }}>
+                        {t('resultSeverity')}
+                      </span>
+                      <strong style={{ color: 'var(--color-accent-dark)' }}>
+                        {severityLabel} (~{scan.severity_estimate}%)
+                      </strong>
+                    </div>
+                    <small style={{ color: '#713f12' }}>{t('severityNote')}</small>
+                  </div>
+                )}
+              </>
             )}
           </div>
         </div>
       </div>
 
       {/* QUALITY NOTICES (BLUR / MULTI-LEAF) */}
-      {(scan.quality_flags?.is_blurry || scan.quality_flags?.multi_leaf_detected) && (
+      {!isNotPlant && (scan.quality_flags?.is_blurry || scan.quality_flags?.multi_leaf_detected) && (
         <div style={{ display: 'grid', gap: 10, marginBottom: 20 }}>
           {scan.quality_flags?.multi_leaf_detected && (
             <div className="alert alert-info">
@@ -279,7 +292,7 @@ export default function ResultPage() {
       )}
 
       {/* SMART LEAF & BOTANICAL INTELLIGENCE (PHASE 3) */}
-      {scan.leaf_intelligence && (
+      {!isNotPlant && scan.leaf_intelligence && (
         <div className="card" style={{ marginBottom: 20 }}>
           <h2 style={{ margin: '0 0 12px', fontSize: '1.08rem', color: 'var(--color-primary)' }}>
             {language === 'en' ? 'Smart Crop & Leaf Condition' : 'स्मार्ट फसल और पत्ती स्थिति'}
@@ -325,12 +338,12 @@ export default function ResultPage() {
       )}
 
       {/* UNSUPPORTED / LOW CONFIDENCE WARNINGS */}
-      {(isNotPlant || isLowConf) && (
+      {isLowConf && (
         <div className="alert alert-warning" style={{ marginBottom: 20 }}>
           <AlertTriangle size={20} style={{ flexShrink: 0 }} />
           <div>
-            <strong>{isNotPlant ? t('statusNotPlant') : t('statusLowConf')}</strong>
-            <p style={{ margin: '6px 0 0' }}>{isNotPlant ? t('notPlantMsg') : t('lowConfMsg')}</p>
+            <strong>{t('statusLowConf')}</strong>
+            <p style={{ margin: '6px 0 0' }}>{t('lowConfMsg')}</p>
             <Link to="/scan" className="btn btn-primary btn-sm" style={{ marginTop: 12 }}>
               {t('btnScanAnother')}
             </Link>
@@ -339,7 +352,7 @@ export default function ResultPage() {
       )}
 
       {/* TOP-3 MODEL CANDIDATES */}
-      {scan.top_predictions?.length > 0 && (
+      {!isNotPlant && scan.top_predictions?.length > 0 && (
         <div className="card" style={{ marginBottom: 20 }}>
           <h2 style={{ margin: '0 0 14px', fontSize: '1.08rem', color: 'var(--color-primary)' }}>
             {t('lblTopCandidates')}

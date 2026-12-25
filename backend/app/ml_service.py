@@ -36,8 +36,9 @@ IMG_SIZE = 224
 MIN_DIMENSION = 120
 SEVERE_BLUR_THRESHOLD = 18.0
 SOFT_BLUR_THRESHOLD = 42.0
-PLANT_FOLIAGE_MIN_RATIO = 0.14
-GREEN_MIN_RATIO = 0.05
+PLANT_FOLIAGE_MIN_RATIO = 0.22
+GREEN_MIN_RATIO = 0.09
+CENTER_FOLIAGE_MIN_RATIO = 0.16
 MIN_CROP_CONFIDENCE = 0.58
 
 HEALTHY_CLASS_KEYS = {
@@ -279,25 +280,57 @@ def analyze_image_quality_and_foliage(img: Image.Image) -> dict[str, Any]:
     foliage_ratio = float(np.mean(foliage_mask))
     active_quads, quad_ratios = _estimate_leaf_regions(foliage_mask)
 
+    # Check center 60% of the frame — real crop leaf scans have foliage near the center
+    ah, aw = foliage_mask.shape
+    cy0, cy1 = int(ah * 0.2), int(ah * 0.8)
+    cx0, cx1 = int(aw * 0.2), int(aw * 0.8)
+    center_foliage_ratio = float(np.mean(foliage_mask[cy0:cy1, cx0:cx1])) if (cy1 > cy0 and cx1 > cx0) else foliage_ratio
+
+    # YCbCr human skin-tone detection to catch selfies / portraits / faces
+    r_f = arr[..., 0].astype(np.float32)
+    g_f = arr[..., 1].astype(np.float32)
+    b_f = arr[..., 2].astype(np.float32)
+    y_ch = 0.299 * r_f + 0.587 * g_f + 0.114 * b_f
+    cb_ch = 128.0 - 0.168736 * r_f - 0.331264 * g_f + 0.5 * b_f
+    cr_ch = 128.0 + 0.5 * r_f - 0.418688 * g_f - 0.081312 * b_f
+    skin_mask = (y_ch > 45) & (cb_ch >= 77) & (cb_ch <= 127) & (cr_ch >= 133) & (cr_ch <= 173)
+    skin_ratio = float(np.mean(skin_mask))
+
+    # Flat solid-color wall / graphic / cartoon check (real leaves have veins & micro-texture)
+    green_val_std = float(np.std(v[green_mask])) if int(np.sum(green_mask)) >= 50 else 0.0
+    is_flat_surface = (sharpness < 14.0 and contrast < 26.0) or (green_ratio >= 0.45 and green_val_std < 0.045 and sharpness < 35.0)
+
     is_severely_blurry = sharpness < SEVERE_BLUR_THRESHOLD
     is_blurry = sharpness < SOFT_BLUR_THRESHOLD
-    is_too_dark = brightness < 38.0
-    is_too_bright = brightness > 228.0
+    is_too_dark = brightness < 32.0
+    is_too_bright = brightness > 232.0
     is_low_contrast = contrast < 16.0
     # Broad canopy / multiple leaves present across 3-4 quadrants with moderate total coverage
     multi_leaf_detected = active_quads >= 3 and foliage_ratio >= 0.32 and max(quad_ratios) - min(quad_ratios) < 0.55
 
-    # Honest non-plant rejection
-    is_likely_document_or_ui = ui_white_ratio > 0.72 and green_ratio < 0.08
-    is_likely_sky_or_screen = blue_ratio > 0.55 and green_ratio < 0.10
-    is_likely_plant = (
-        not is_likely_document_or_ui
-        and not is_likely_sky_or_screen
-        and (
-            (foliage_ratio >= PLANT_FOLIAGE_MIN_RATIO and green_ratio >= GREEN_MIN_RATIO)
-            or (green_ratio >= 0.10)
-        )
-    )
+    # Honest non-plant ("Wrong Photo") rejection
+    is_likely_document_or_ui = ui_white_ratio > 0.58 and green_ratio < 0.35
+    is_likely_sky_or_screen = blue_ratio > 0.45 and green_ratio < 0.16
+    is_likely_person = skin_ratio > 0.16 and green_ratio < 0.35
+    is_center_missing_leaf = center_foliage_ratio < CENTER_FOLIAGE_MIN_RATIO and green_ratio < 0.25
+
+    rejection_reason = None
+    if is_likely_document_or_ui:
+        rejection_reason = "document_or_screenshot"
+    elif is_likely_sky_or_screen:
+        rejection_reason = "sky_or_screen"
+    elif is_likely_person:
+        rejection_reason = "person_or_skin"
+    elif is_flat_surface:
+        rejection_reason = "flat_or_wall"
+    elif is_too_dark or is_too_bright:
+        rejection_reason = "extreme_exposure"
+    elif not ((foliage_ratio >= PLANT_FOLIAGE_MIN_RATIO and green_ratio >= GREEN_MIN_RATIO) or (green_ratio >= 0.18)):
+        rejection_reason = "insufficient_foliage"
+    elif is_center_missing_leaf:
+        rejection_reason = "no_leaf_in_center"
+
+    is_likely_plant = rejection_reason is None
 
     lesion_pixels = np.sum(stressed_mask | dark_spot_mask)
     total_leaf_pixels = max(1, int(np.sum(foliage_mask | dark_spot_mask)))
@@ -330,6 +363,9 @@ def analyze_image_quality_and_foliage(img: Image.Image) -> dict[str, Any]:
         "foliage_ratio": round(foliage_ratio, 3),
         "stressed_ratio": round(stressed_ratio, 3),
         "ui_white_ratio": round(ui_white_ratio, 3),
+        "skin_ratio": round(skin_ratio, 3),
+        "center_foliage_ratio": round(center_foliage_ratio, 3),
+        "rejection_reason": rejection_reason,
         "active_leaf_quadrants": active_quads,
         "quadrant_ratios": quad_ratios,
         "is_blurry": is_blurry,
@@ -454,6 +490,23 @@ def predict_leaf_image(img: Image.Image) -> dict[str, Any]:
     if not quality["is_likely_plant"]:
         status = "not_plant"
         is_supported_plant = False
+        # Do not return misleading disease predictions or percentages for wrong/non-plant photos
+        return {
+            "status": status,
+            "is_healthy": False,
+            "is_supported_plant": False,
+            "prediction_key": "not_plant",
+            "confidence": 0.0,
+            "confidence_pct": 0.0,
+            "entropy": norm_entropy,
+            "margin": 0.0,
+            "top_predictions": [],
+            "quality_flags": quality,
+            "severity_estimate": None,
+            "severity_level": None,
+            "detected_crop_key": None,
+            "detected_crop_confidence": 0.0,
+        }
     elif quality["is_severely_blurry"]:
         status = "low_confidence"
         is_supported_plant = True

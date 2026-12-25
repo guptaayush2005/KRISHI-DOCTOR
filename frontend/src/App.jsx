@@ -1,5 +1,5 @@
 import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
-import { lazy, Suspense, useEffect } from 'react';
+import { lazy, Suspense, useEffect, useRef } from 'react';
 import { LanguageProvider, useLanguage } from './context/LanguageContext';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import Navbar from './components/Navbar';
@@ -48,17 +48,19 @@ function NativeBridge() {
   const navigate = useNavigate();
   const { verifySession } = useAuth();
   const { language } = useLanguage();
+  const langRef = useRef(language);
+  langRef.current = language;
   useEffect(() => {
     let cleanup = () => {};
     initNativeShell({
       navigate,
       onResume: () => verifySession(),
-      onPushToken: (tok) => api.registerDeviceToken(tok, 'android', language).catch(() => {}),
+      onPushToken: (tok) => api.registerDeviceToken(tok, 'android', langRef.current).catch(() => {}),
     }).then((fn) => {
       cleanup = fn;
     });
     return () => cleanup();
-  }, [language]);
+  }, []);
   return null;
 }
 
