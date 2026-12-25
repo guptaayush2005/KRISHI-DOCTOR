@@ -174,7 +174,7 @@ export default function ResultPage() {
         <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 10, marginBottom: 18 }}>
           <div>
             <span style={{ fontSize: '0.82rem', color: 'var(--color-text-muted)', fontWeight: 600 }}>
-              KRISHI DOCTOR • Report #{scan.id}
+              KRISHI DOCTOR • Report #{scan.id}{scan.model_version ? ` • ${scan.model_version}` : ''}
             </span>
             <h1 style={{ margin: '2px 0 0', fontSize: 'clamp(1.35rem, 3vw, 1.9rem)', color: 'var(--color-primary)' }}>
               {t('resultTitle')}

@@ -53,9 +53,11 @@ from .ml_service import (
     save_optimized_image,
     validate_and_open_image,
 )
-from .models import ChatMessage, ContactMessage, Scan, SystemLog, User
+from .models import ChatMessage, ContactMessage, ModelVersion, Scan, SystemLog, User
 from .pdf_service import generate_scan_pdf
+from .catalog_routes import router as catalog_router
 from .expert_network_routes import router as expert_network_router
+from .global_catalog_seed import ensure_global_catalog_seed
 from .govt_seed import ensure_govt_seed
 from .mandi_and_schemes_routes import router as mandi_schemes_router
 from .nearby_stores_routes import router as nearby_stores_router
@@ -90,6 +92,7 @@ async def lifespan(_app: FastAPI):
             ensure_seed_articles(seed_db)
             ensure_govt_seed(seed_db)
             get_or_create_commission(seed_db)
+            ensure_global_catalog_seed(seed_db)
             # Secure env-only admin bootstrap (never hardcodes passwords in code!)
             adm_id = os.getenv("ADMIN_ID", "").strip()
             adm_pw = os.getenv("ADMIN_PASSWORD", "")
@@ -204,6 +207,7 @@ app.include_router(expert_network_router)
 app.include_router(paid_consult_router)
 app.include_router(mandi_schemes_router)
 app.include_router(nearby_stores_router)
+app.include_router(catalog_router)
 
 
 UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
@@ -293,6 +297,8 @@ def _serialize_scan(scan: Scan, lang: Optional[str] = None) -> dict[str, Any]:
         "risk_reasons": risk_reasons,
         "report_language": use_lang,
         "report": report,
+        "model_version_id": scan.model_version_id,
+        "model_version": "v1.0-mobilenetv3-15c",
         "is_saved": scan.is_saved,
         "created_at": scan.created_at.isoformat() if scan.created_at else None,
     }
@@ -593,6 +599,7 @@ async def analyze_crop_image(
         except Exception:
             pass
 
+    active_mv = db.query(ModelVersion).filter(ModelVersion.is_active.is_(True)).first()
     scan = Scan(
         user_id=user.id if user else None,
         guest_id=guest_id,
@@ -617,6 +624,7 @@ async def analyze_crop_image(
         risk_reasons_json=json.dumps(risk.get("reasons", []), ensure_ascii=False),
         report_language=use_lang,
         report_json=json.dumps(report, ensure_ascii=False),
+        model_version_id=active_mv.id if active_mv else None,
         is_saved=False,
     )
     db.add(scan)

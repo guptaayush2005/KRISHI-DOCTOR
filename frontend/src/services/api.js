@@ -470,4 +470,17 @@ export const api = {
     params.set('radius_km', String(radiusKm));
     return request(`/api/nearby-stores?${params.toString()}`);
   },
+
+  // Global AI Crop Intelligence & Model Transparency (Wave 0)
+  globalCrops: ({ category = '', status = '', search = '' } = {}) => {
+    const params = new URLSearchParams();
+    if (category) params.set('category', category);
+    if (status) params.set('status', status);
+    if (search) params.set('search', search);
+    const qs = params.toString();
+    return request(`/api/catalog/crops${qs ? `?${qs}` : ''}`);
+  },
+  cropDiseases: (cropKey = '') =>
+    request(`/api/catalog/diseases${cropKey ? `?crop_key=${encodeURIComponent(cropKey)}` : ''}`),
+  modelTransparency: () => request('/api/transparency/models'),
 };

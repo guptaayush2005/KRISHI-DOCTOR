@@ -90,6 +90,8 @@ def _ensure_phase2_columns():
             scan_cols = {c["name"] for c in inspector.get_columns("scans")}
             if "guest_id" not in scan_cols:
                 conn.execute(text("ALTER TABLE scans ADD COLUMN guest_id VARCHAR(120)"))
+            if "model_version_id" not in scan_cols:
+                conn.execute(text("ALTER TABLE scans ADD COLUMN model_version_id INTEGER"))
         if "community_posts" in tables:
             cp_cols = {c["name"] for c in inspector.get_columns("community_posts")}
             if "category" not in cp_cols:

@@ -1,0 +1,31 @@
+experiment_name: wave1_efficientnetv2_s
+backbone: efficientnet_v2_s
+img_size: 224
+epochs: 25
+batch_size: 32
+learning_rate: 0.0003
+weight_decay: 0.01
+label_smoothing: 0.05
+seed: 42
+commercial_safe_only: true
+sources:
+  - key: plantvillage
+    license: CC0-1.0
+    split_role: train_val_test
+  - key: plantdoc
+    license: CC-BY-4.0
+    split_role: field_test_and_finetune
+target_crops:
+  - tomato
+  - potato
+  - bell_pepper
+  - maize
+  - grape
+  - apple
+  - peach
+  - strawberry
+  - soybean
+  - cherry
+notes: >
+  Keep PlantDoc held-out split strictly separate to report real-world field accuracy
+  alongside controlled PlantVillage validation accuracy.

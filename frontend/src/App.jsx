@@ -25,6 +25,8 @@ const SchemesPage = lazy(() => import('./pages/SchemesPage'));
 const CommunityPage = lazy(() => import('./pages/CommunityPage'));
 const EcosystemPage = lazy(() => import('./pages/EcosystemPage'));
 const NearbyStoresPage = lazy(() => import('./pages/NearbyStoresPage'));
+const TransparencyPage = lazy(() => import('./pages/TransparencyPage'));
+const GlobalCropsPage = lazy(() => import('./pages/GlobalCropsPage'));
 const ExpertAuthPage = lazy(() => import('./pages/ExpertAuthPage'));
 const ExpertDashboardPage = lazy(() => import('./pages/ExpertDashboardPage'));
 const LiveConsultPage = lazy(() => import('./pages/LiveConsultPage'));
@@ -90,6 +92,8 @@ export default function App() {
                 <Route path="/monitoring" element={<MonitoringPage />} />
                 <Route path="/nearby-stores" element={<NearbyStoresPage />} />
                 <Route path="/farms" element={<Navigate to="/nearby-stores" replace />} />
+                <Route path="/crops" element={<GlobalCropsPage />} />
+                <Route path="/transparency" element={<TransparencyPage />} />
                 <Route path="/advisory" element={<IntelligencePage />} />
                 <Route path="/ecosystem" element={<EcosystemPage />} />
                 <Route path="/live-experts" element={<LiveConsultPage />} />

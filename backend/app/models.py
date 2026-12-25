@@ -66,6 +66,7 @@ class Scan(Base):
     risk_reasons_json = Column(Text, nullable=True)
     report_language = Column(String(10), default="hi", nullable=False)
     report_json = Column(Text, nullable=False, default="{}")
+    model_version_id = Column(Integer, ForeignKey("model_versions.id"), nullable=True, index=True)
     is_saved = Column(Boolean, default=False, nullable=False)
     created_at = Column(DateTime(timezone=True), default=utcnow, nullable=False, index=True)
 
@@ -578,3 +579,120 @@ class SavedArticle(Base):
     actor_key = Column(String(160), nullable=False, index=True)
     article_id = Column(Integer, ForeignKey("knowledge_articles.id"), nullable=False, index=True)
     created_at = Column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+
+# ============================================================
+# GLOBAL AI CROP INTELLIGENCE — WAVE 0 REGISTRY & TRANSPARENCY
+# ============================================================
+
+class CropCatalog(Base):
+    __tablename__ = "crop_catalog"
+
+    id = Column(Integer, primary_key=True, index=True)
+    crop_key = Column(String(80), unique=True, nullable=False, index=True)
+    name_en = Column(String(120), nullable=False)
+    name_hi = Column(String(120), nullable=False)
+    scientific_name = Column(String(160), nullable=True)
+    category = Column(String(40), nullable=False, index=True)  # food_grain | vegetable | fruit | cash_crop | pulse_oilseed | spice_other
+    support_status = Column(String(24), nullable=False, default="coming_soon", index=True)  # trained | in_testing | coming_soon
+    region_tags = Column(String(200), nullable=True)
+    reference_source = Column(String(240), nullable=True)
+    created_at = Column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+
+class DiseaseCatalog(Base):
+    __tablename__ = "disease_catalog"
+
+    id = Column(Integer, primary_key=True, index=True)
+    disease_key = Column(String(100), unique=True, nullable=False, index=True)
+    name_en = Column(String(160), nullable=False)
+    name_hi = Column(String(160), nullable=False)
+    pathogen_type = Column(String(32), nullable=False, index=True)  # fungal | bacterial | viral | pest | nutrient | healthy
+    scientific_name = Column(String(160), nullable=True)
+    summary_en = Column(Text, nullable=True)
+    summary_hi = Column(Text, nullable=True)
+    symptoms_json = Column(Text, nullable=False, default="[]")
+    prevention_json = Column(Text, nullable=False, default="[]")
+    expert_trigger_note = Column(Text, nullable=True)
+    source_url = Column(String(300), nullable=True)
+    created_at = Column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+
+class CropDiseaseMap(Base):
+    __tablename__ = "crop_disease_map"
+
+    id = Column(Integer, primary_key=True, index=True)
+    crop_id = Column(Integer, ForeignKey("crop_catalog.id"), nullable=False, index=True)
+    disease_id = Column(Integer, ForeignKey("disease_catalog.id"), nullable=False, index=True)
+    class_key = Column(String(160), unique=True, nullable=False, index=True)
+    support_status = Column(String(24), nullable=False, default="coming_soon", index=True)  # trained | in_testing | coming_soon
+    reference_citation = Column(String(240), nullable=True)
+
+
+class DatasetSource(Base):
+    __tablename__ = "dataset_sources"
+
+    id = Column(Integer, primary_key=True, index=True)
+    dataset_key = Column(String(80), unique=True, nullable=False, index=True)
+    name = Column(String(180), nullable=False)
+    focus = Column(String(240), nullable=False)
+    approx_scale = Column(String(120), nullable=True)
+    official_url = Column(String(300), nullable=False)
+    license_name = Column(String(140), nullable=False)
+    commercial_allowed = Column(Boolean, default=False, nullable=False)
+    attribution_text = Column(Text, nullable=True)
+    verified_at = Column(String(32), nullable=True)
+    created_at = Column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+
+class DatasetVersion(Base):
+    __tablename__ = "dataset_versions"
+
+    id = Column(Integer, primary_key=True, index=True)
+    version_tag = Column(String(80), unique=True, nullable=False, index=True)
+    description = Column(Text, nullable=True)
+    total_images = Column(Integer, nullable=False, default=0)
+    train_count = Column(Integer, nullable=False, default=0)
+    val_count = Column(Integer, nullable=False, default=0)
+    test_count = Column(Integer, nullable=False, default=0)
+    field_test_count = Column(Integer, nullable=False, default=0)
+    dedup_removed = Column(Integer, nullable=False, default=0)
+    manifest_sha256 = Column(String(128), nullable=True)
+    created_at = Column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+
+class ModelVersion(Base):
+    __tablename__ = "model_versions"
+
+    id = Column(Integer, primary_key=True, index=True)
+    version_tag = Column(String(80), unique=True, nullable=False, index=True)
+    architecture = Column(String(120), nullable=False)
+    dataset_version_id = Column(Integer, ForeignKey("dataset_versions.id"), nullable=True)
+    artifact_name = Column(String(200), nullable=True)
+    artifact_size_mb = Column(Float, nullable=True)
+    num_crops = Column(Integer, nullable=False, default=0)
+    num_classes = Column(Integer, nullable=False, default=0)
+    val_accuracy = Column(Float, nullable=True)
+    macro_precision = Column(Float, nullable=True)
+    macro_recall = Column(Float, nullable=True)
+    macro_f1 = Column(Float, nullable=True)
+    field_test_accuracy = Column(Float, nullable=True)
+    calibration_ece = Column(Float, nullable=True)
+    is_active = Column(Boolean, default=False, nullable=False, index=True)
+    is_staging = Column(Boolean, default=False, nullable=False)
+    trained_at = Column(String(40), nullable=True)
+    limitations_md = Column(Text, nullable=True)
+    created_at = Column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+
+class ModelClassMetric(Base):
+    __tablename__ = "model_class_metrics"
+
+    id = Column(Integer, primary_key=True, index=True)
+    model_version_id = Column(Integer, ForeignKey("model_versions.id"), nullable=False, index=True)
+    class_key = Column(String(160), nullable=False, index=True)
+    split = Column(String(24), nullable=False, default="val")  # val | field_test
+    support = Column(Integer, nullable=False, default=0)
+    precision_pct = Column(Float, nullable=False, default=0.0)
+    recall_pct = Column(Float, nullable=False, default=0.0)
+    f1_pct = Column(Float, nullable=False, default=0.0)
