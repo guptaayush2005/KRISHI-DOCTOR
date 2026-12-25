@@ -1,0 +1,89 @@
+{
+  "commercial": {
+    "plantvillage_verified_cc0": {
+      "license": "CC0-1.0",
+      "commercial_allowed": true,
+      "verify_note": "Verify exact upstream repo LICENSE header before commercial release (some forks differ).",
+      "url": "https://github.com/spMohanty/PlantVillage-Dataset"
+    },
+    "plantdoc": {
+      "license": "CC-BY-4.0",
+      "commercial_allowed": true,
+      "attribution": "Singh et al. (2020), PlantDoc",
+      "url": "https://github.com/pratikkayal/PlantDoc-Dataset"
+    },
+    "chilli_mendeley": {
+      "license": "CC-BY-4.0",
+      "commercial_allowed": true,
+      "doi": "10.17632/tm3v4zmh7c.1",
+      "crops": ["chilli"]
+    },
+    "chilli_chilcv_figshare": {
+      "license": "CC-BY-4.0",
+      "commercial_allowed": true,
+      "crops": ["chilli"]
+    },
+    "brinjal_mendeley_ahmad": {
+      "license": "CC-BY-4.0",
+      "commercial_allowed": true,
+      "doi": "10.17632/6k94t3fydy.1",
+      "crops": ["brinjal"]
+    },
+    "cotton_mendeley_ncri": {
+      "license": "CC-BY-4.0",
+      "commercial_allowed": true,
+      "doi": "10.17632/b3jy2p6k8w",
+      "crops": ["cotton"]
+    },
+    "cotton_ripon_apache": {
+      "license": "Apache-2.0",
+      "commercial_allowed": true,
+      "crops": ["cotton"],
+      "note": "Use ORIGINAL folder only; exclude pre-augmented folder."
+    },
+    "wheat_mendeley_bd": {
+      "license": "CC-BY-4.0",
+      "commercial_allowed": true,
+      "crops": ["wheat"],
+      "note": "Use 1,603 ORIGINAL images only; exclude 5,000 balanced/augmented folder."
+    },
+    "wheat_iari_rust": {
+      "license": "CC-BY-4.0",
+      "commercial_allowed": true,
+      "crops": ["wheat"]
+    },
+    "rice_mendeley_field": {
+      "license": "CC-BY-4.0",
+      "commercial_allowed": true,
+      "crops": ["rice"]
+    },
+    "mango_mendeley_ccby": {
+      "license": "CC-BY-4.0",
+      "commercial_allowed": true,
+      "crops": ["mango"],
+      "note": "Do NOT place MangoLeafBD (CC BY-NC 3.0) here."
+    }
+  },
+  "research_only": {
+    "mangoleafbd_nc": {
+      "license": "CC-BY-NC-3.0",
+      "commercial_allowed": false,
+      "crops": ["mango"]
+    },
+    "plant_pathology_2021_fgvc8": {
+      "license": "Kaggle Competition Terms",
+      "commercial_allowed": false,
+      "crops": ["apple"],
+      "url": "https://www.kaggle.com/c/plant-pathology-2021-fgvc8"
+    },
+    "ip102": {
+      "license": "Academic / Research Only",
+      "commercial_allowed": false,
+      "url": "https://github.com/xpwu95/IP102"
+    },
+    "ai_challenger_2018": {
+      "license": "Non-Commercial Competition Terms",
+      "commercial_allowed": false
+    }
+  }
+}
