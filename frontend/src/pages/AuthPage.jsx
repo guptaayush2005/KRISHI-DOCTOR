@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { AlertCircle, Leaf } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
@@ -214,6 +214,12 @@ export default function AuthPage() {
             {mode === 'login' ? t('authRegisterBtn') : t('authLoginBtn')}
           </button>
         </p>
+
+        <div style={{ marginTop: 14, paddingTop: 12, borderTop: '1px solid var(--color-border)', textAlign: 'center', fontSize: '0.86rem' }}>
+          <Link to="/expert/auth" style={{ color: 'var(--color-primary)', fontWeight: 700 }}>
+            {language !== 'en' ? 'कृषि विशेषज्ञ पंजीकरण / लॉगिन →' : 'Register / Login as Agriculture Expert →'}
+          </Link>
+        </div>
       </div>
     </div>
   );

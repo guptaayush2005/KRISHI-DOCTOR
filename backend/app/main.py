@@ -101,8 +101,8 @@ async def lifespan(_app: FastAPI):
 
 app = FastAPI(
     title="KRISHI DOCTOR API",
-    description="Multilingual AI Crop Disease Detection & Agricultural Assistant Backend (Phase 2)",
-    version="2.1.0",
+    description="Multilingual AI Crop Disease Detection, Live Expert Network & Smart Farming Backend (v3.0)",
+    version="3.0.0",
     lifespan=lifespan,
 )
 
@@ -277,6 +277,17 @@ def _serialize_scan(scan: Scan, lang: Optional[str] = None) -> dict[str, Any]:
 # ============================================================
 # SYSTEM & METADATA
 # ============================================================
+
+@app.api_route("/", methods=["GET", "HEAD"])
+def root():
+    return {
+        "service": "KRISHI DOCTOR API",
+        "version": "3.0.0",
+        "status": "ok",
+        "health": "/api/health",
+        "docs": "/docs",
+    }
+
 
 @app.get("/api/health")
 def health_check(db: Session = Depends(get_db)):

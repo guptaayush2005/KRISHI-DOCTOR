@@ -1,8 +1,22 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { Check, CheckCheck, FileText, Flag, Image as ImgIcon, Mic, Send, Square, Star } from 'lucide-react';
+import { AlertTriangle, Check, CheckCheck, FileText, Flag, Image as ImgIcon, Mic, Send, Square, Star } from 'lucide-react';
 import { api, resolveMediaUrl } from '../services/api';
 import { useAuth } from '../context/AuthContext';
+
+const STATUS_LABELS = {
+  pending_payment: 'Pending Payment',
+  payment_successful: 'Payment Successful',
+  requested: 'Waiting for Expert',
+  waiting: 'Waiting for Expert',
+  accepted: 'Accepted',
+  rejected: 'Rejected',
+  active: 'Active',
+  completed: 'Completed',
+  cancelled: 'Cancelled',
+  refund_pending: 'Refund Pending',
+  refunded: 'Refunded',
+};
 
 export default function ChatRoomPage() {
   const { id } = useParams();
@@ -62,6 +76,8 @@ export default function ChatRoomPage() {
             setMessages((prev) => prev.map((m) => (m.sender_user_id === user?.id ? { ...m, seen: true } : m)));
           } else if (data.event === 'status_change') {
             setConsult((prev) => (prev ? { ...prev, status: data.status } : prev));
+          } else if (data.event === 'error' && data.detail) {
+            setError(data.detail);
           }
         } catch {
           // ignore
@@ -141,7 +157,8 @@ export default function ChatRoomPage() {
     }
   };
 
-  const isClosed = consult && ['completed', 'cancelled', 'rejected'].includes(consult.status);
+  const isClosed = consult && ['completed', 'cancelled', 'rejected', 'refund_pending', 'refunded'].includes(consult.status);
+  const needsPayment = consult && Number(consult.total_payable_inr || 0) > 0 && consult.payment_status !== 'paid' && user?.role !== 'admin';
 
   return (
     <div className="container section" style={{ maxWidth: 920, paddingTop: 20 }}>
@@ -150,8 +167,13 @@ export default function ChatRoomPage() {
           <strong style={{ color: 'var(--color-primary)', fontSize: '1.1rem' }}>
             {consult?.crop_name || `Consultation #${id}`}
           </strong>
-          <div style={{ fontSize: '0.84rem', color: 'var(--color-text-muted)', display: 'flex', gap: 10, alignItems: 'center' }}>
-            <span>Status: <strong>{consult?.status || '...'}</strong></span>
+          <div style={{ fontSize: '0.84rem', color: 'var(--color-text-muted)', display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+            <span>Status: <strong>{STATUS_LABELS[consult?.status] || consult?.status || '...'}</strong></span>
+            {consult?.total_payable_inr > 0 && (
+              <span className={`badge ${consult.payment_status === 'paid' ? 'badge-healthy' : 'badge-warning'}`}>
+                ₹{consult.total_payable_inr} • {consult.payment_status}
+              </span>
+            )}
             <span className={`badge ${wsConnected ? 'badge-healthy' : 'badge-warning'}`}>
               {wsConnected ? 'Live WS Connected' : 'Reconnecting...'}
             </span>
@@ -179,6 +201,15 @@ export default function ChatRoomPage() {
       </div>
 
       {error && <div className="alert alert-danger" style={{ marginBottom: 12 }}>{error}</div>}
+      {needsPayment && !isClosed && (
+        <div className="alert alert-warning" style={{ marginBottom: 12, justifyContent: 'space-between', flexWrap: 'wrap', alignItems: 'center' }}>
+          <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <AlertTriangle size={18} style={{ flexShrink: 0 }} />
+            <span>Payment of <strong>₹{consult.total_payable_inr}</strong> is pending. Complete payment before chatting with the expert.</span>
+          </span>
+          <Link to="/live-experts" className="btn btn-primary btn-sm">Complete Payment</Link>
+        </div>
+      )}
 
       <div className="chat-shell">
         <div className="chat-messages">
@@ -212,7 +243,11 @@ export default function ChatRoomPage() {
           <div ref={endRef} />
         </div>
 
-        {!isClosed ? (
+        {needsPayment && !isClosed ? (
+          <div style={{ padding: 14, background: '#fefce8', borderTop: '1px solid #fde047', fontSize: '0.88rem', color: 'var(--color-text-secondary)' }}>
+            Chat unlocks automatically once payment of <strong>₹{consult.total_payable_inr}</strong> is verified and the expert accepts.
+          </div>
+        ) : !isClosed ? (
           <form className="chat-composer" onSubmit={sendText}>
             <label className="btn btn-ghost btn-sm" style={{ padding: 8, cursor: 'pointer' }} title="Send Image">
               <ImgIcon size={18} />

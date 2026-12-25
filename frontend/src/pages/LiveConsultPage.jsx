@@ -91,6 +91,9 @@ export default function LiveConsultPage() {
         if (res.payment && res.consultation?.total_payable_inr > 0) {
           setPendingBooking(res);
           setNotice('Booking created! Review the fee breakdown below to complete payment.');
+          setTimeout(() => {
+            document.getElementById('payment-checkout-box')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          }, 80);
         } else {
           navigate(`/chat/${res.consultation.id}`);
         }
@@ -183,7 +186,7 @@ export default function LiveConsultPage() {
       {error && <div className="alert alert-danger" style={{ marginBottom: 14 }}>{error}</div>}
 
       {pendingBooking && (
-        <div className="card" style={{ marginBottom: 20, border: '2px solid var(--color-primary)', background: '#f0fdf4' }}>
+        <div id="payment-checkout-box" className="card" style={{ marginBottom: 20, border: '2px solid var(--color-primary)', background: '#f0fdf4' }}>
           <h2 style={{ margin: '0 0 10px', color: 'var(--color-primary)', display: 'flex', alignItems: 'center', gap: 8 }}>
             <IndianRupee size={20} /> Complete Consultation Payment
           </h2>
@@ -325,19 +328,46 @@ export default function LiveConsultPage() {
             </div>
           ) : (
             consults.map((c) => (
-              <Link key={c.id} to={`/chat/${c.id}`} className="card card-hover" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-                <div>
+              <div key={c.id} className="card card-hover" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+                <Link to={`/chat/${c.id}`} style={{ flex: '1 1 240px', color: 'inherit', textDecoration: 'none' }}>
                   <strong style={{ color: 'var(--color-primary)' }}>{c.crop_name}</strong>
                   <div style={{ fontSize: '0.86rem', color: 'var(--color-text-secondary)' }}>
                     {c.expert_name ? `Expert: ${c.expert_name}` : 'Waiting for available expert'} • {c.last_message}
                   </div>
-                </div>
+                </Link>
                 <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
                   {c.total_payable_inr > 0 && <span className="badge badge-neutral">₹{c.total_payable_inr} ({c.payment_status})</span>}
                   <span className="badge badge-info">{STATUS_LABELS[c.status] || c.status}</span>
                   {c.unread_count > 0 && <span className="badge badge-diseased">{c.unread_count}</span>}
+                  {c.status === 'pending_payment' && c.razorpay_order_id && payConfig?.provider === 'sandbox' ? (
+                    <button
+                      type="button"
+                      className="btn btn-primary btn-sm"
+                      onClick={() => {
+                        setPendingBooking({
+                          consultation: c,
+                          fee_breakdown: {
+                            consultation_fee_inr: c.consultation_fee_inr,
+                            platform_fee_inr: c.platform_fee_inr,
+                            total_payable_inr: c.total_payable_inr,
+                          },
+                          payment: {
+                            order_id: c.razorpay_order_id,
+                            provider: 'sandbox',
+                            mode: payConfig.mode,
+                            commission_percent: payConfig.commission_percent,
+                          },
+                        });
+                        setTimeout(() => document.getElementById('payment-checkout-box')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 80);
+                      }}
+                    >
+                      Pay ₹{c.total_payable_inr}
+                    </button>
+                  ) : (
+                    <Link to={`/chat/${c.id}`} className="btn btn-outline btn-sm">Open</Link>
+                  )}
                 </div>
-              </Link>
+              </div>
             ))
           )}
         </div>

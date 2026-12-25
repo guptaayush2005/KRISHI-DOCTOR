@@ -247,17 +247,17 @@ button, input, textarea, select {
 .nav-links {
   display: none;
   align-items: center;
-  gap: 4px;
+  gap: 2px;
 }
 
-@media (min-width: 1120px) {
+@media (min-width: 1280px) {
   .nav-links { display: flex; }
 }
 
 .nav-link {
-  padding: 7px 10px;
+  padding: 6px 8px;
   border-radius: var(--radius-sm);
-  font-size: 0.86rem;
+  font-size: 0.81rem;
   font-weight: 600;
   color: var(--color-text-secondary);
   transition: background 0.16s ease, color 0.16s ease;
@@ -339,7 +339,7 @@ button, input, textarea, select {
   cursor: pointer;
 }
 
-@media (min-width: 1120px) {
+@media (min-width: 1280px) {
   .mobile-menu-btn { display: none; }
 }
 
