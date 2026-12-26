@@ -72,3 +72,15 @@ ADMIN_PASSWORD=<strong-unique-password-min-8-chars>
 JWT_SECRET_KEY=<long-random-64-char-secret>
 ```
 Run `python backend/create_admin.py` only when creating/resetting manually; Render startup bootstraps idempotently without duplicates.
+
+---
+
+## 6. Local GPU Training Setup (Detected: NVIDIA GeForce RTX 3050, 4 GB VRAM)
+Keep the CUDA PyTorch environment **outside OneDrive** to save cloud sync quota:
+```powershell
+py -3.12 -m venv C:\kd_gpu_venv
+C:\kd_gpu_venv\Scripts\pip install --index-url https://download.pytorch.org/whl/cu124 torch torchvision
+C:\kd_gpu_venv\Scripts\pip install pillow numpy matplotlib onnx ultralytics boto3
+```
+Use `--batch-size 16` on 4 GB VRAM (or run the 3 ready notebooks on Google Colab T4 / Kaggle GPU for 15–16 GB VRAM).
+

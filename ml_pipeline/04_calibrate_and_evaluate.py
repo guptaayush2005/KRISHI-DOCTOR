@@ -207,8 +207,27 @@ def main():
     field_metrics = None
     if args.field_dir and Path(args.field_dir).is_dir():
         f_ds = datasets.ImageFolder(args.field_dir, transform=tfm)
+        # Map field_ds local class indices to the model's exact canonical class indices!
+        model_idx_map = {cname: i for i, cname in enumerate(classes)}
         f_logits, f_labels = collect_logits(model, DataLoader(f_ds, batch_size=64, shuffle=False), device)
-        field_metrics = metrics_summary(f_logits, f_labels, temp, f_ds.classes, save_cm_png=out_path.parent / "confusion_matrix_field.png")
+        remapped = []
+        keep_mask = []
+        for lbl in f_labels.tolist():
+            cname = f_ds.classes[lbl]
+            if cname in model_idx_map:
+                remapped.append(model_idx_map[cname])
+                keep_mask.append(True)
+            else:
+                keep_mask.append(False)
+        keep_t = torch.tensor(keep_mask, dtype=torch.bool)
+        if int(keep_t.sum().item()) > 0:
+            field_metrics = metrics_summary(
+                f_logits[keep_t],
+                torch.tensor(remapped, dtype=torch.long),
+                temp,
+                classes,
+                save_cm_png=out_path.parent / "confusion_matrix_field.png",
+            )
 
     baseline = json.loads(Path(args.baseline_json).read_text(encoding="utf-8")) if args.baseline_json else DEFAULT_BASELINE_V1
     gate = evaluate_promotion_gate(val_metrics, field_metrics, baseline)

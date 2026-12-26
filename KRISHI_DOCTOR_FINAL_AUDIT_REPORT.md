@@ -111,3 +111,11 @@
   2. Configure **Cloudflare R2** (`$0` egress) for permanent uploaded-image storage.
   3. Add optional **`GEMINI_API_KEY`**, **`google-services.json`** (for native FCM push), and **`RAZORPAY_*`** live keys post-KYC.
   4. Consider upgrading Render from Free to Starter (`2 GB+` RAM, always-on) for zero cold-start latency and future `EfficientNetV2-S` ONNX models.
+
+---
+
+## 13. Blocker Resolution Update (`2026-12-26`)
+- **Hardware Discovery:** Local laptop contains **`NVIDIA GeForce RTX 3050 (4 GB VRAM, CUDA 13.1)`** + **Python `3.12`** (separate `C:\kd_gpu_venv` setup documented in `PRODUCTION_SECRETS_AND_SETUP.md`).
+- **Task 1–5 Blocker Matrix:** Full measured results saved in [`KRISHI_DOCTOR_TEST_RESULTS.md`](KRISHI_DOCTOR_TEST_RESULTS.md) — **all code/guards/sandbox tests PASS**, remaining external credentials (`GEMINI_API_KEY`, live `RAZORPAY_*`, Firebase `google-services.json`, Cloudflare R2 / S3 keys) and Wave 1–4 dataset downloads/GPU execution remain honestly **`AWAITING CONFIG / BLOCKED`**.
+- **No unauthorized deploy/push performed.**
+
