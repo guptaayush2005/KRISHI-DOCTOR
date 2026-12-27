@@ -193,37 +193,44 @@ def main():
         transforms.ToTensor(),
         transforms.Normalize([0.485, 0.456, 0.406], [0.229, 0.224, 0.225]),
     ])
-    val_ds = datasets.ImageFolder(args.val_dir, transform=tfm)
-    val_logits, val_labels = collect_logits(model, DataLoader(val_ds, batch_size=64, shuffle=False), device)
-    temp = fit_temperature(val_logits, val_labels)
+    model_idx_map = {cname: i for i, cname in enumerate(classes)}
 
-    val_metrics = metrics_summary(val_logits, val_labels, temp, classes, save_cm_png=out_path.parent / "confusion_matrix_val.png")
-    test_metrics = None
-    if args.test_dir and Path(args.test_dir).is_dir():
-        t_ds = datasets.ImageFolder(args.test_dir, transform=tfm)
-        t_logits, t_labels = collect_logits(model, DataLoader(t_ds, batch_size=64, shuffle=False), device)
-        test_metrics = metrics_summary(t_logits, t_labels, temp, t_ds.classes, save_cm_png=out_path.parent / "confusion_matrix_test.png")
-
-    field_metrics = None
-    if args.field_dir and Path(args.field_dir).is_dir():
-        f_ds = datasets.ImageFolder(args.field_dir, transform=tfm)
-        # Map field_ds local class indices to the model's exact canonical class indices!
-        model_idx_map = {cname: i for i, cname in enumerate(classes)}
-        f_logits, f_labels = collect_logits(model, DataLoader(f_ds, batch_size=64, shuffle=False), device)
+    def remap_to_canonical(ds, logits, labels):
         remapped = []
         keep_mask = []
-        for lbl in f_labels.tolist():
-            cname = f_ds.classes[lbl]
+        for lbl in labels.tolist():
+            cname = ds.classes[lbl]
             if cname in model_idx_map:
                 remapped.append(model_idx_map[cname])
                 keep_mask.append(True)
             else:
                 keep_mask.append(False)
         keep_t = torch.tensor(keep_mask, dtype=torch.bool)
-        if int(keep_t.sum().item()) > 0:
+        return logits[keep_t], torch.tensor(remapped, dtype=torch.long)
+
+    val_ds = datasets.ImageFolder(args.val_dir, transform=tfm)
+    raw_val_logits, raw_val_labels = collect_logits(model, DataLoader(val_ds, batch_size=64, shuffle=False), device)
+    val_logits, val_labels = remap_to_canonical(val_ds, raw_val_logits, raw_val_labels)
+    temp = fit_temperature(val_logits, val_labels)
+
+    val_metrics = metrics_summary(val_logits, val_labels, temp, classes, save_cm_png=out_path.parent / "confusion_matrix_val.png")
+    test_metrics = None
+    if args.test_dir and Path(args.test_dir).is_dir():
+        t_ds = datasets.ImageFolder(args.test_dir, transform=tfm)
+        raw_t_logits, raw_t_labels = collect_logits(model, DataLoader(t_ds, batch_size=64, shuffle=False), device)
+        t_logits, t_labels = remap_to_canonical(t_ds, raw_t_logits, raw_t_labels)
+        if t_labels.numel() > 0:
+            test_metrics = metrics_summary(t_logits, t_labels, temp, classes, save_cm_png=out_path.parent / "confusion_matrix_test.png")
+
+    field_metrics = None
+    if args.field_dir and Path(args.field_dir).is_dir():
+        f_ds = datasets.ImageFolder(args.field_dir, transform=tfm)
+        raw_f_logits, raw_f_labels = collect_logits(model, DataLoader(f_ds, batch_size=64, shuffle=False), device)
+        f_logits, f_labels = remap_to_canonical(f_ds, raw_f_logits, raw_f_labels)
+        if f_labels.numel() > 0:
             field_metrics = metrics_summary(
-                f_logits[keep_t],
-                torch.tensor(remapped, dtype=torch.long),
+                f_logits,
+                f_labels,
                 temp,
                 classes,
                 save_cm_png=out_path.parent / "confusion_matrix_field.png",

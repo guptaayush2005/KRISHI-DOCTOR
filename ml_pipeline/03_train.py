@@ -36,6 +36,8 @@ def main():
     ap.add_argument("--batch-size", type=int, default=32)
     ap.add_argument("--lr", type=float, default=3e-4)
     ap.add_argument("--label-smoothing", type=float, default=0.05)
+    ap.add_argument("--init-weights", default="", help="Optional path to existing .pth checkpoint to resume/fine-tune from")
+    ap.add_argument("--init-best-acc", type=float, default=0.0, help="Initial best val_acc (0-1) when resuming from a checkpoint")
     ap.add_argument("--out", required=True)
     args = ap.parse_args()
 
@@ -61,6 +63,20 @@ def main():
 
     train_ds = datasets.ImageFolder(str(Path(args.data) / "train"), transform=train_tfm)
     val_ds = datasets.ImageFolder(str(Path(args.data) / "val"), transform=val_tfm)
+    # Align val_ds class indices to train_ds.class_to_idx so subset val dirs (e.g. real-field PlantDoc) never shift labels
+    if val_ds.class_to_idx != train_ds.class_to_idx:
+        orig_classes = val_ds.classes
+        aligned_samples = []
+        for path, local_lbl in val_ds.samples:
+            cname = orig_classes[local_lbl]
+            if cname in train_ds.class_to_idx:
+                aligned_samples.append((path, train_ds.class_to_idx[cname]))
+        val_ds.samples = aligned_samples
+        val_ds.imgs = aligned_samples
+        val_ds.targets = [lbl for _, lbl in aligned_samples]
+        val_ds.classes = train_ds.classes
+        val_ds.class_to_idx = train_ds.class_to_idx
+        print(f"Aligned val_ds labels to train canonical classes ({len(val_ds.samples)} images)")
     (out_dir / "class_names.json").write_text(json.dumps(train_ds.classes, indent=2), encoding="utf-8")
 
     # Inverse-frequency class weighting to handle imbalance (e.g., Potato___healthy vs TYLCV)
@@ -76,12 +92,15 @@ def main():
     val_loader = DataLoader(val_ds, batch_size=args.batch_size, shuffle=False, num_workers=2, pin_memory=True)
 
     model = build_model(args.arch, len(train_ds.classes)).to(device)
+    if args.init_weights and Path(args.init_weights).is_file():
+        model.load_state_dict(torch.load(args.init_weights, map_location="cpu", weights_only=True))
+        print(f"Loaded initial weights from {args.init_weights}")
     criterion = nn.CrossEntropyLoss(weight=weights, label_smoothing=args.label_smoothing)
     optimizer = torch.optim.AdamW(model.parameters(), lr=args.lr, weight_decay=1e-2)
     scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=args.epochs)
     scaler = torch.amp.GradScaler("cuda", enabled=(device.type == "cuda"))
 
-    best_acc = 0.0
+    best_acc = float(args.init_best_acc)
     history = []
     for epoch in range(1, args.epochs + 1):
         model.train()
