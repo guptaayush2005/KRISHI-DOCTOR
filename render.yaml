@@ -17,9 +17,9 @@ services:
       - key: MODEL_ENGINE
         value: "onnx"
       - key: ONNX_MODEL_PATH
-        value: "/app/model/v2_effv2s_int8.onnx"
+        value: "/app/model/v3_effv2s_int8.onnx"
       - key: ONNX_CLASS_NAMES_PATH
-        value: "/app/model/v2_class_names.json"
+        value: "/app/model/v3_class_names.json"
       - key: ONNX_TEMPERATURE
         value: "1.08"
       - key: MAX_UPLOAD_MB

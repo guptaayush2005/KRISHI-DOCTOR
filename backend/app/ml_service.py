@@ -35,6 +35,7 @@ from .config import (
     UPLOAD_DIR,
 )
 from .disease_kb_v2 import V2_CLASS_TO_CROP, V2_HEALTHY_KEYS
+from .disease_kb_v3 import V3_CLASS_TO_CROP, V3_HEALTHY_KEYS
 
 IMG_SIZE = 224
 MIN_DIMENSION = 120
@@ -49,7 +50,7 @@ HEALTHY_CLASS_KEYS = {
     "Pepper__bell___healthy",
     "Potato___healthy",
     "Tomato_healthy",
-} | V2_HEALTHY_KEYS
+} | V2_HEALTHY_KEYS | V3_HEALTHY_KEYS
 
 CLASS_TO_CROP = {
     "Pepper__bell___Bacterial_spot": "bell_pepper",
@@ -68,6 +69,7 @@ CLASS_TO_CROP = {
     "Tomato__Tomato_mosaic_virus": "tomato",
     "Tomato_healthy": "tomato",
     **V2_CLASS_TO_CROP,
+    **V3_CLASS_TO_CROP,
 }
 
 _IMAGENET_MEAN = np.array([0.485, 0.456, 0.406], dtype=np.float32)
@@ -174,11 +176,12 @@ def get_model_status() -> dict[str, Any]:
         crops = sorted({CLASS_TO_CROP.get(c, c.split("_")[0]).replace("_", " ").title() for c in classes})
         if _cached_engine == "onnx":
             size_mb = round(ONNX_MODEL_PATH.stat().st_size / (1024 * 1024), 2) if ONNX_MODEL_PATH.is_file() else None
+            ver_tag = f"v3.0-effv2s-int8-{len(classes)}c" if len(classes) >= 45 else f"v2.0-effv2s-int8-{len(classes)}c"
             return {
                 "loaded": True,
                 "engine": "onnxruntime-cpu",
                 "architecture": "EfficientNetV2-S INT8 (ONNX Runtime)",
-                "model_version": "v2.0-effv2s-int8-30c",
+                "model_version": ver_tag,
                 "inference_mode": "Multi-Crop TTA + Multi-Leaf Region Analysis",
                 "model_size_mb": size_mb,
                 "temperature": ONNX_TEMPERATURE,

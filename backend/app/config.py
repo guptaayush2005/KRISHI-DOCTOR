@@ -42,9 +42,9 @@ CLASS_NAMES_PATH = Path(_class_path_env) if _class_path_env else (PROJECT_ROOT /
 
 MODEL_ENGINE = os.getenv("MODEL_ENGINE", "auto").strip().lower()
 _onnx_model_env = os.getenv("ONNX_MODEL_PATH", "")
-ONNX_MODEL_PATH = Path(_onnx_model_env) if _onnx_model_env else (PROJECT_ROOT / "model" / "v2_effv2s_int8.onnx")
+ONNX_MODEL_PATH = Path(_onnx_model_env) if _onnx_model_env else (PROJECT_ROOT / "model" / "v3_effv2s_int8.onnx")
 _onnx_classes_env = os.getenv("ONNX_CLASS_NAMES_PATH", "")
-ONNX_CLASS_NAMES_PATH = Path(_onnx_classes_env) if _onnx_classes_env else (PROJECT_ROOT / "model" / "v2_class_names.json")
+ONNX_CLASS_NAMES_PATH = Path(_onnx_classes_env) if _onnx_classes_env else (PROJECT_ROOT / "model" / "v3_class_names.json")
 # Field-safe calibrated temperature (Epoch 05 PlantDoc ECE=0.108 at T=1.0786)
 ONNX_TEMPERATURE = float(os.getenv("ONNX_TEMPERATURE", "1.08"))
 

@@ -37,6 +37,7 @@ def main():
     ap.add_argument("--lr", type=float, default=3e-4)
     ap.add_argument("--label-smoothing", type=float, default=0.05)
     ap.add_argument("--init-weights", default="", help="Optional path to existing .pth checkpoint to resume/fine-tune from")
+    ap.add_argument("--warm-start-backbone", action="store_true", help="Load matching backbone weights and re-init classifier when class count changes")
     ap.add_argument("--init-best-acc", type=float, default=0.0, help="Initial best val_acc (0-1) when resuming from a checkpoint")
     ap.add_argument("--out", required=True)
     args = ap.parse_args()
@@ -93,8 +94,16 @@ def main():
 
     model = build_model(args.arch, len(train_ds.classes)).to(device)
     if args.init_weights and Path(args.init_weights).is_file():
-        model.load_state_dict(torch.load(args.init_weights, map_location="cpu", weights_only=True))
-        print(f"Loaded initial weights from {args.init_weights}")
+        sd = torch.load(args.init_weights, map_location="cpu", weights_only=True)
+        if args.warm_start_backbone:
+            cur_sd = model.state_dict()
+            compatible = {k: v for k, v in sd.items() if k in cur_sd and cur_sd[k].shape == v.shape}
+            cur_sd.update(compatible)
+            model.load_state_dict(cur_sd)
+            print(f"Warm-started {len(compatible)}/{len(cur_sd)} compatible tensors from {args.init_weights}")
+        else:
+            model.load_state_dict(sd)
+            print(f"Loaded initial weights from {args.init_weights}")
     criterion = nn.CrossEntropyLoss(weight=weights, label_smoothing=args.label_smoothing)
     optimizer = torch.optim.AdamW(model.parameters(), lr=args.lr, weight_decay=1e-2)
     scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=args.epochs)

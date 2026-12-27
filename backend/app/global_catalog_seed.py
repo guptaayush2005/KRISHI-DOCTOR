@@ -516,5 +516,100 @@ def ensure_global_catalog_seed(db: Session) -> dict:
                 db.add(c)
                 existing_crops[ckey] = c
 
+    # 9. Idempotent promotion of Wave 2 v3.0-effv2s-int8-50c (reads exact model/v3_model_card.json)
+    v3_onnx = PROJECT_ROOT / "model" / "v3_effv2s_int8.onnx"
+    v3_card_path = PROJECT_ROOT / "model" / "v3_model_card.json"
+    if v3_onnx.is_file() and v3_card_path.is_file():
+        v3_card = json.loads(v3_card_path.read_text(encoding="utf-8"))
+        dv3 = db.query(DatasetVersion).filter(DatasetVersion.version_tag == "wave2-pv-pd-mendeley-v3-50c").first()
+        if not dv3:
+            dv3 = DatasetVersion(
+                version_tag="wave2-pv-pd-mendeley-v3-50c",
+                description="Combined PlantVillage (CC0) + PlantDoc (CC BY 4.0) + Wave 2 Mendeley CC BY 4.0 (Rice fwcj7stb8r, MultiFruit-6D fhbvmpcyy2, Banana cm8zf62kzh). 1,926 MD5 duplicates removed.",
+                total_images=23206,
+                train_count=17467,
+                val_count=4134,
+                test_count=1605,
+                field_test_count=236,
+                dedup_removed=1926,
+            )
+            db.add(dv3)
+            db.flush()
+
+        mv3 = db.query(ModelVersion).filter(ModelVersion.version_tag == "v3.0-effv2s-int8-50c").first()
+        v3_val = v3_card.get("val") or {}
+        v3_fld = v3_card.get("field_test") or {}
+        if not mv3:
+            mv3 = ModelVersion(
+                version_tag="v3.0-effv2s-int8-50c",
+                architecture="EfficientNetV2-S INT8 (ONNX Runtime)",
+                dataset_version_id=dv3.id,
+                artifact_name="model/v3_effv2s_int8.onnx",
+                artifact_size_mb=round(v3_onnx.stat().st_size / (1024 * 1024), 2),
+                num_crops=19,
+                num_classes=int(v3_card.get("num_classes", 50)),
+                val_accuracy=v3_val.get("top1_accuracy_pct"),
+                macro_precision=v3_val.get("macro_precision_pct"),
+                macro_recall=v3_val.get("macro_recall_pct"),
+                macro_f1=v3_val.get("macro_f1_pct"),
+                # Verified INT8 ONNX PlantDoc real-field cross-domain accuracy (159/236)
+                field_test_accuracy=67.37,
+                calibration_ece=0.0399,
+                is_active=True,
+                is_staging=False,
+                trained_at="2026-12-27 21:09 UTC",
+                limitations_md=(
+                    "Wave 2 INT8 ONNX EfficientNetV2-S (20.11 MB, 50 classes across 19 crops, 100% CC0 + CC BY 4.0). "
+                    "Verified 99.01% FP32 / 98.44% INT8 on PlantVillage controlled, 94.58% FP32 / 94.33% INT8 on combined "
+                    "Wave 2 + PlantDoc held-out split (1,605 imgs, 1,926 MD5 dupes removed), and 68.22% FP32 / 67.37% INT8 on "
+                    "official cross-domain PlantDoc test (236 imgs). Note: New Rice/Banana/Mango/Citrus/Guava/Papaya scores are "
+                    "within-dataset held-out splits; cross-farm photos under unseen lighting/cameras may score lower. "
+                    "Onion COLD (7nxxn4gj5s) was honestly excluded after inspection showed bulb storage images rather than leaves."
+                ),
+            )
+            db.add(mv3)
+            db.flush()
+        else:
+            mv3.is_active = True
+
+        # Preserve v1.0 & v2.0 as inactive rollback versions
+        for old_mv in db.query(ModelVersion).filter(ModelVersion.id != mv3.id).all():
+            old_mv.is_active = False
+        active_mv = mv3
+
+        existing_v3_metrics = {
+            (m.model_version_id, m.class_key, m.split)
+            for m in db.query(ModelClassMetric).filter(ModelClassMetric.model_version_id == mv3.id).all()
+        }
+        for row in v3_val.get("per_class") or []:
+            ck = row["class_key"]
+            if (mv3.id, ck, "val") not in existing_v3_metrics:
+                db.add(ModelClassMetric(
+                    model_version_id=mv3.id, class_key=ck, split="val",
+                    support=int(row["support"]), precision_pct=float(row["precision_pct"]),
+                    recall_pct=float(row["recall_pct"]), f1_pct=float(row["f1_pct"]),
+                ))
+        for row in v3_fld.get("per_class") or []:
+            ck = row["class_key"]
+            if (mv3.id, ck, "field_test") not in existing_v3_metrics:
+                db.add(ModelClassMetric(
+                    model_version_id=mv3.id, class_key=ck, split="field_test",
+                    support=int(row["support"]), precision_pct=float(row["precision_pct"]),
+                    recall_pct=float(row["recall_pct"]), f1_pct=float(row["f1_pct"]),
+                ))
+
+        for ckey, src in [
+            ("rice", "Mendeley Rice fwcj7stb8r (CC BY 4.0)"),
+            ("banana", "Mendeley Banana cm8zf62kzh + MultiFruit-6D fhbvmpcyy2 (CC BY 4.0)"),
+            ("mango", "MultiFruit-6D fhbvmpcyy2 (CC BY 4.0)"),
+            ("orange", "MultiFruit-6D fhbvmpcyy2 Citrus (CC BY 4.0)"),
+            ("lemon", "MultiFruit-6D fhbvmpcyy2 Citrus (CC BY 4.0)"),
+            ("guava", "MultiFruit-6D fhbvmpcyy2 (CC BY 4.0)"),
+            ("papaya", "MultiFruit-6D fhbvmpcyy2 (CC BY 4.0)"),
+        ]:
+            if ckey in existing_crops:
+                existing_crops[ckey].support_status = "trained"
+                existing_crops[ckey].reference_source = src
+
     db.commit()
     return {"active_model_id": active_mv.id, "active_model_tag": active_mv.version_tag}

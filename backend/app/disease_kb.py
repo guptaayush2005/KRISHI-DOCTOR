@@ -1162,6 +1162,13 @@ CROP_NAMES.update(V2_CROP_NAMES)
 DISEASE_NAMES.update(V2_DISEASE_NAMES)
 DISEASE_PROFILES.update(V2_DISEASE_PROFILES)
 
+# Merge the 20 newly trained Wave 2 v3.0 classes (Rice, Banana, Mango, Citrus, Guava, Papaya, Apple Black Rot)
+from .disease_kb_v3 import V3_CROP_NAMES, V3_DISEASE_NAMES, V3_DISEASE_PROFILES
+
+CROP_NAMES.update(V3_CROP_NAMES)
+DISEASE_NAMES.update(V3_DISEASE_NAMES)
+DISEASE_PROFILES.update(V3_DISEASE_PROFILES)
+
 
 def get_crop_name(crop_key: str | None, lang: str) -> str:
     if not crop_key:
