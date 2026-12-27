@@ -1155,6 +1155,13 @@ DISEASE_PROFILES: dict[str, dict[str, Any]] = {
     },
 }
 
+# Merge the 15 newly trained v2.0 EfficientNetV2-S classes (10 additional crops)
+from .disease_kb_v2 import V2_CROP_NAMES, V2_DISEASE_NAMES, V2_DISEASE_PROFILES
+
+CROP_NAMES.update(V2_CROP_NAMES)
+DISEASE_NAMES.update(V2_DISEASE_NAMES)
+DISEASE_PROFILES.update(V2_DISEASE_PROFILES)
+
 
 def get_crop_name(crop_key: str | None, lang: str) -> str:
     if not crop_key:

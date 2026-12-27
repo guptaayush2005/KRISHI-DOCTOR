@@ -12,15 +12,14 @@ Phase 2 enhancements:
 import io
 import json
 import math
+import os
 import threading
 import uuid
 from pathlib import Path
 from typing import Any
 
 import numpy as np
-import torch
 from PIL import Image, ImageEnhance, ImageOps, UnidentifiedImageError
-from torchvision import models, transforms
 
 from .config import (
     ALLOWED_IMAGE_EXTENSIONS,
@@ -28,9 +27,14 @@ from .config import (
     CLASS_NAMES_PATH,
     CONFIDENCE_THRESHOLD,
     MAX_UPLOAD_BYTES,
+    MODEL_ENGINE,
     MODEL_PATH,
+    ONNX_CLASS_NAMES_PATH,
+    ONNX_MODEL_PATH,
+    ONNX_TEMPERATURE,
     UPLOAD_DIR,
 )
+from .disease_kb_v2 import V2_CLASS_TO_CROP, V2_HEALTHY_KEYS
 
 IMG_SIZE = 224
 MIN_DIMENSION = 120
@@ -45,7 +49,7 @@ HEALTHY_CLASS_KEYS = {
     "Pepper__bell___healthy",
     "Potato___healthy",
     "Tomato_healthy",
-}
+} | V2_HEALTHY_KEYS
 
 CLASS_TO_CROP = {
     "Pepper__bell___Bacterial_spot": "bell_pepper",
@@ -63,32 +67,85 @@ CLASS_TO_CROP = {
     "Tomato__Tomato_YellowLeaf__Curl_Virus": "tomato",
     "Tomato__Tomato_mosaic_virus": "tomato",
     "Tomato_healthy": "tomato",
+    **V2_CLASS_TO_CROP,
 }
 
+_IMAGENET_MEAN = np.array([0.485, 0.456, 0.406], dtype=np.float32)
+_IMAGENET_STD = np.array([0.229, 0.224, 0.225], dtype=np.float32)
+
 _model_lock = threading.Lock()
-_cached_model: torch.nn.Module | None = None
+_cached_engine: str | None = None
+_cached_model: Any = None
 _cached_classes: list[str] = []
 
-_transform = transforms.Compose(
-    [
-        transforms.Resize((IMG_SIZE, IMG_SIZE)),
-        transforms.ToTensor(),
-        transforms.Normalize(
-            mean=[0.485, 0.456, 0.406],
-            std=[0.229, 0.224, 0.225],
-        ),
-    ]
-)
+
+def _select_engine() -> str:
+    if MODEL_ENGINE == "pytorch":
+        return "pytorch"
+    if MODEL_ENGINE == "onnx":
+        return "onnx"
+    # "auto": prefer lightweight INT8 ONNX v2.0 when available (saves ~250 MB RAM!)
+    if ONNX_MODEL_PATH.is_file() and ONNX_CLASS_NAMES_PATH.is_file():
+        try:
+            import onnxruntime  # noqa: F401
+            return "onnx"
+        except ImportError:
+            pass
+    return "pytorch"
 
 
-def load_model() -> tuple[torch.nn.Module, list[str]]:
-    global _cached_model, _cached_classes
+def _pil_to_normalized_chw(img: Image.Image) -> np.ndarray:
+    resized = img.convert("RGB").resize((IMG_SIZE, IMG_SIZE), Image.Resampling.BILINEAR)
+    arr = np.asarray(resized, dtype=np.float32) / 255.0
+    norm = (arr - _IMAGENET_MEAN) / _IMAGENET_STD
+    return np.transpose(norm, (2, 0, 1))
+
+
+def _softmax_np(logits: np.ndarray, temperature: float = 1.0) -> np.ndarray:
+    t = max(float(temperature), 0.05)
+    scaled = logits / t
+    shifted = scaled - np.max(scaled, axis=1, keepdims=True)
+    exps = np.exp(shifted)
+    return exps / np.sum(exps, axis=1, keepdims=True)
+
+
+def load_model() -> tuple[Any, list[str]]:
+    global _cached_engine, _cached_model, _cached_classes
     if _cached_model is not None and _cached_classes:
         return _cached_model, _cached_classes
 
     with _model_lock:
         if _cached_model is not None and _cached_classes:
             return _cached_model, _cached_classes
+
+        engine = _select_engine()
+        if engine == "onnx":
+            import onnxruntime as ort  # type: ignore
+
+            if not ONNX_CLASS_NAMES_PATH.is_file():
+                raise FileNotFoundError(f"ONNX class names file not found: {ONNX_CLASS_NAMES_PATH}")
+            if not ONNX_MODEL_PATH.is_file():
+                raise FileNotFoundError(f"ONNX model file not found: {ONNX_MODEL_PATH}")
+
+            with open(ONNX_CLASS_NAMES_PATH, "r", encoding="utf-8") as f:
+                class_names = json.load(f)
+
+            opts = ort.SessionOptions()
+            opts.intra_op_num_threads = int(os.getenv("KD_ONNX_THREADS", "2"))
+            opts.graph_optimization_level = ort.GraphOptimizationLevel.ORT_ENABLE_ALL
+            session = ort.InferenceSession(
+                str(ONNX_MODEL_PATH),
+                sess_options=opts,
+                providers=["CPUExecutionProvider"],
+            )
+            _cached_engine = "onnx"
+            _cached_model = session
+            _cached_classes = class_names
+            return _cached_model, _cached_classes
+
+        # Lazy PyTorch fallback (only imported if explicitly needed for .pth checkpoints)
+        import torch
+        from torchvision import models
 
         if not CLASS_NAMES_PATH.is_file():
             raise FileNotFoundError(f"Class names file not found: {CLASS_NAMES_PATH}")
@@ -105,6 +162,7 @@ def load_model() -> tuple[torch.nn.Module, list[str]]:
         model.load_state_dict(state_dict)
         model.eval()
 
+        _cached_engine = "pytorch"
         _cached_model = model
         _cached_classes = class_names
         return _cached_model, _cached_classes
@@ -113,15 +171,35 @@ def load_model() -> tuple[torch.nn.Module, list[str]]:
 def get_model_status() -> dict[str, Any]:
     try:
         _, classes = load_model()
+        crops = sorted({CLASS_TO_CROP.get(c, c.split("_")[0]).replace("_", " ").title() for c in classes})
+        if _cached_engine == "onnx":
+            size_mb = round(ONNX_MODEL_PATH.stat().st_size / (1024 * 1024), 2) if ONNX_MODEL_PATH.is_file() else None
+            return {
+                "loaded": True,
+                "engine": "onnxruntime-cpu",
+                "architecture": "EfficientNetV2-S INT8 (ONNX Runtime)",
+                "model_version": "v2.0-effv2s-int8-30c",
+                "inference_mode": "Multi-Crop TTA + Multi-Leaf Region Analysis",
+                "model_size_mb": size_mb,
+                "temperature": ONNX_TEMPERATURE,
+                "num_classes": len(classes),
+                "classes": classes,
+                "crops_supported": crops,
+                "confidence_threshold": CONFIDENCE_THRESHOLD,
+                "model_file": ONNX_MODEL_PATH.name,
+            }
+
         size_mb = round(MODEL_PATH.stat().st_size / (1024 * 1024), 2) if MODEL_PATH.is_file() else None
         return {
             "loaded": True,
+            "engine": "pytorch-cpu",
             "architecture": "MobileNetV3-Small (PyTorch)",
+            "model_version": "v1.0-mobilenetv3-15c",
             "inference_mode": "Multi-Crop TTA + Multi-Leaf Region Analysis",
             "model_size_mb": size_mb,
             "num_classes": len(classes),
             "classes": classes,
-            "crops_supported": ["Tomato", "Potato", "Bell Pepper"],
+            "crops_supported": crops,
             "confidence_threshold": CONFIDENCE_THRESHOLD,
             "model_file": MODEL_PATH.name,
         }
@@ -435,13 +513,20 @@ def predict_leaf_image(img: Image.Image) -> dict[str, Any]:
     proc_img = _enhance_for_inference(img, quality["brightness"], quality["contrast"])
     views = _build_inference_views(proc_img, quality["multi_leaf_detected"])
 
-    batch_tensors = torch.stack([_transform(v_img) for v_img, _ in views])
+    batch_np = np.stack([_pil_to_normalized_chw(v_img) for v_img, _ in views], axis=0)
     weights = np.array([wt for _, wt in views], dtype=np.float32)
     weights /= np.sum(weights)
 
-    with torch.no_grad():
-        logits = model(batch_tensors)
-        all_probs = torch.softmax(logits, dim=1).cpu().numpy()
+    if _cached_engine == "onnx":
+        inp_name = model.get_inputs()[0].name
+        logits = model.run(None, {inp_name: batch_np})[0]
+        all_probs = _softmax_np(logits, temperature=ONNX_TEMPERATURE)
+    else:
+        import torch
+
+        with torch.no_grad():
+            logits = model(torch.from_numpy(batch_np))
+            all_probs = torch.softmax(logits, dim=1).cpu().numpy()
 
     # Weighted average of genuine model softmax outputs
     avg_probs = np.sum(all_probs * weights[:, None], axis=0)

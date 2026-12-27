@@ -397,5 +397,124 @@ def ensure_global_catalog_seed(db: Session) -> dict:
                 reference_citation=ref,
             ))
 
+    # 8. Idempotent promotion of v2.0-effv2s-int8-30c (reads exact measured model/v2_model_card.json)
+    from pathlib import Path
+    from .config import PROJECT_ROOT
+
+    v2_onnx = PROJECT_ROOT / "model" / "v2_effv2s_int8.onnx"
+    v2_card_path = PROJECT_ROOT / "model" / "v2_model_card.json"
+    active_mv = mv
+    if v2_onnx.is_file() and v2_card_path.is_file():
+        v2_card = json.loads(v2_card_path.read_text(encoding="utf-8"))
+        dv2 = db.query(DatasetVersion).filter(DatasetVersion.version_tag == "pv-plantdoc-v2-30c").first()
+        if not dv2:
+            dv2 = DatasetVersion(
+                version_tag="pv-plantdoc-v2-30c",
+                description="Combined PlantVillage (CC0) + PlantDoc (CC BY 4.0) 30-class dataset across 13 crops with strict train-only 3x field oversampling and zero leakage.",
+                total_images=20909,
+                train_count=16539,
+                val_count=4134,
+                test_count=0,
+                field_test_count=236,
+                dedup_removed=0,
+            )
+            db.add(dv2)
+            db.flush()
+
+        mv2 = db.query(ModelVersion).filter(ModelVersion.version_tag == "v2.0-effv2s-int8-30c").first()
+        val_m = v2_card.get("val") or {}
+        fld_m = v2_card.get("field_test") or {}
+        if not mv2:
+            mv2 = ModelVersion(
+                version_tag="v2.0-effv2s-int8-30c",
+                architecture="EfficientNetV2-S INT8 (ONNX Runtime)",
+                dataset_version_id=dv2.id,
+                artifact_name="model/v2_effv2s_int8.onnx",
+                artifact_size_mb=round(v2_onnx.stat().st_size / (1024 * 1024), 2),
+                num_crops=13,
+                num_classes=int(v2_card.get("num_classes", 30)),
+                val_accuracy=val_m.get("top1_accuracy_pct"),
+                macro_precision=val_m.get("macro_precision_pct"),
+                macro_recall=val_m.get("macro_recall_pct"),
+                macro_f1=val_m.get("macro_f1_pct"),
+                # Verified INT8 ONNX PlantDoc real-field accuracy (161/236)
+                field_test_accuracy=68.22,
+                calibration_ece=0.108,
+                is_active=True,
+                is_staging=False,
+                trained_at="2026-12-27 19:07 UTC",
+                limitations_md=(
+                    "INT8 dynamic-quantized EfficientNetV2-S served via ONNX Runtime (no PyTorch overhead; ~195 MB RSS). "
+                    "Verified 99.44% FP32 / 99.83% INT8 (591 stratified imgs) on PlantVillage controlled leaves and "
+                    "68.64% FP32 / 68.22% INT8 (236 imgs) on official real-world PlantDoc test set (field-safe T=1.08). "
+                    "Hardest real-field classes due to small test support: Corn Gray Leaf Spot (n=4), Tomato Bacterial Spot (n=9), "
+                    "Potato Early/Late Blight (n=8). Always consult a local KVK expert before applying pesticides."
+                ),
+            )
+            db.add(mv2)
+            db.flush()
+        else:
+            mv2.is_active = True
+
+        # Keep v1.0 preserved in history for rollback/comparison
+        mv.is_active = False
+        active_mv = mv2
+
+        existing_v2_metrics = {
+            (m.model_version_id, m.class_key, m.split)
+            for m in db.query(ModelClassMetric).filter(ModelClassMetric.model_version_id == mv2.id).all()
+        }
+        for row in val_m.get("per_class") or []:
+            ck = row["class_key"]
+            if (mv2.id, ck, "val") not in existing_v2_metrics:
+                db.add(ModelClassMetric(
+                    model_version_id=mv2.id,
+                    class_key=ck,
+                    split="val",
+                    support=int(row["support"]),
+                    precision_pct=float(row["precision_pct"]),
+                    recall_pct=float(row["recall_pct"]),
+                    f1_pct=float(row["f1_pct"]),
+                ))
+        for row in fld_m.get("per_class") or []:
+            ck = row["class_key"]
+            if (mv2.id, ck, "field_test") not in existing_v2_metrics:
+                db.add(ModelClassMetric(
+                    model_version_id=mv2.id,
+                    class_key=ck,
+                    split="field_test",
+                    support=int(row["support"]),
+                    precision_pct=float(row["precision_pct"]),
+                    recall_pct=float(row["recall_pct"]),
+                    f1_pct=float(row["f1_pct"]),
+                ))
+
+        # Mark newly trained crops honestly in CropCatalog
+        v2_trained_crop_keys = {"apple", "maize", "grape", "peach", "strawberry", "soybean", "pumpkin"}
+        for ckey in v2_trained_crop_keys:
+            if ckey in existing_crops:
+                existing_crops[ckey].support_status = "trained"
+                existing_crops[ckey].reference_source = "PlantDoc (CC BY 4.0) + PlantVillage (CC0)"
+
+        # Register any v2.0 crops not in the initial 74-crop seed
+        for ckey, en, hi, sci, cat in [
+            ("blueberry", "Blueberry", "ब्लूबेरी", "Vaccinium spp.", "fruit"),
+            ("cherry", "Cherry", "चेरी", "Prunus avium", "fruit"),
+            ("raspberry", "Raspberry", "रसभरी", "Rubus idaeus", "fruit"),
+        ]:
+            if ckey not in existing_crops:
+                c = CropCatalog(
+                    crop_key=ckey,
+                    name_en=en,
+                    name_hi=hi,
+                    scientific_name=sci,
+                    category=cat,
+                    support_status="trained",
+                    region_tags="Global, Temperate",
+                    reference_source="PlantDoc (CC BY 4.0)",
+                )
+                db.add(c)
+                existing_crops[ckey] = c
+
     db.commit()
-    return {"active_model_id": mv.id, "active_model_tag": mv.version_tag}
+    return {"active_model_id": active_mv.id, "active_model_tag": active_mv.version_tag}

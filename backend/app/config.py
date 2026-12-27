@@ -40,6 +40,14 @@ MODEL_PATH = Path(_model_path_env) if _model_path_env else (PROJECT_ROOT / "mode
 _class_path_env = os.getenv("CLASS_NAMES_PATH", "")
 CLASS_NAMES_PATH = Path(_class_path_env) if _class_path_env else (PROJECT_ROOT / "model" / "class_names.json")
 
+MODEL_ENGINE = os.getenv("MODEL_ENGINE", "auto").strip().lower()
+_onnx_model_env = os.getenv("ONNX_MODEL_PATH", "")
+ONNX_MODEL_PATH = Path(_onnx_model_env) if _onnx_model_env else (PROJECT_ROOT / "model" / "v2_effv2s_int8.onnx")
+_onnx_classes_env = os.getenv("ONNX_CLASS_NAMES_PATH", "")
+ONNX_CLASS_NAMES_PATH = Path(_onnx_classes_env) if _onnx_classes_env else (PROJECT_ROOT / "model" / "v2_class_names.json")
+# Field-safe calibrated temperature (Epoch 05 PlantDoc ECE=0.108 at T=1.0786)
+ONNX_TEMPERATURE = float(os.getenv("ONNX_TEMPERATURE", "1.08"))
+
 CONFIDENCE_THRESHOLD = float(os.getenv("CONFIDENCE_THRESHOLD", "0.65"))
 
 GOOGLE_CLIENT_ID = os.getenv("GOOGLE_CLIENT_ID", "").strip()

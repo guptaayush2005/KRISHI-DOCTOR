@@ -306,7 +306,7 @@ def _serialize_scan(scan: Scan, lang: Optional[str] = None) -> dict[str, Any]:
         "report_language": use_lang,
         "report": report,
         "model_version_id": scan.model_version_id,
-        "model_version": "v1.0-mobilenetv3-15c",
+        "model_version": get_model_status().get("model_version", "v2.0-effv2s-int8-30c"),
         "is_saved": scan.is_saved,
         "created_at": scan.created_at.isoformat() if scan.created_at else None,
     }
