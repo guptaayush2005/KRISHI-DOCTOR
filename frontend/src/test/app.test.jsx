@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { LanguageProvider } from '../context/LanguageContext';
 import { AuthProvider } from '../context/AuthContext';
 import Navbar from '../components/Navbar';
+import HomePage from '../pages/HomePage';
 import AssistantPage from '../pages/AssistantPage';
 import {
   VOICE_COMPATIBILITY_MATRIX,
@@ -129,5 +130,38 @@ describe('AI Kisan Voice Assistant compatibility & fallback logic', () => {
     await waitFor(() => {
       expect(screen.getByText(/assistant temporarily unavailable/i)).toBeInTheDocument();
     });
+  });
+});
+
+describe('Dynamic Supported Crops on HomePage (no 3-crop hardcoding)', () => {
+  it('renders all crops returned dynamically from /api/diseases', async () => {
+    global.fetch = vi.fn().mockImplementation((url) => {
+      if (String(url).includes('/api/diseases')) {
+        return Promise.resolve({
+          ok: true,
+          json: async () => ({
+            diseases: [
+              { key: 'Tomato_Early_blight', crop_key: 'tomato', crop_name: 'Tomato', is_healthy: false },
+              { key: 'Potato___Late_blight', crop_key: 'potato', crop_name: 'Potato', is_healthy: false },
+              { key: 'Rice___Blast', crop_key: 'rice', crop_name: 'Rice', is_healthy: false },
+              { key: 'Mango___Bacterial_canker', crop_key: 'mango', crop_name: 'Mango', is_healthy: false },
+              { key: 'Banana___Black_sigatoka', crop_key: 'banana', crop_name: 'Banana', is_healthy: false },
+              { key: 'Blueberry___healthy', crop_key: 'blueberry', crop_name: 'Blueberry', is_healthy: true },
+            ],
+          }),
+        });
+      }
+      return Promise.resolve({ ok: true, json: async () => ({}) });
+    });
+    localStorage.setItem('krishi_doctor_lang', 'en');
+    renderWithProviders(<HomePage />, '/');
+
+    await waitFor(() => {
+      expect(screen.getByText(/All 6 Crops Supported by Our Live AI Model/i)).toBeInTheDocument();
+    });
+    expect(screen.getByText('Rice')).toBeInTheDocument();
+    expect(screen.getByText('Mango')).toBeInTheDocument();
+    expect(screen.getByText('Banana')).toBeInTheDocument();
+    expect(screen.getByText('Healthy Only')).toBeInTheDocument();
   });
 });

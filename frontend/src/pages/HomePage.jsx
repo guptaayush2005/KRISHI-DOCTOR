@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Activity,
@@ -16,12 +17,61 @@ import {
   Upload,
 } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
+import { api } from '../services/api';
 import { isNativeApp } from '../utils/mobile';
 import WeatherWidget from '../components/WeatherWidget';
 
 export default function HomePage() {
   const { t, language } = useLanguage();
   const hi = language === 'hi' || language === 'bho';
+  const [supportedCrops, setSupportedCrops] = useState([]);
+  const [cropsLoading, setCropsLoading] = useState(true);
+  const [cropsError, setCropsError] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    setCropsLoading(true);
+    setCropsError(false);
+    api
+      .diseases(language)
+      .then((res) => {
+        if (!active) return;
+        const grouped = new Map();
+        for (const item of res?.diseases || []) {
+          const ck = item.crop_key || item.crop_name || 'other';
+          if (!grouped.has(ck)) {
+            grouped.set(ck, {
+              crop_key: ck,
+              crop_name: item.crop_name || ck,
+              total: 0,
+              disease_count: 0,
+              has_healthy: false,
+            });
+          }
+          const rec = grouped.get(ck);
+          rec.total += 1;
+          if (item.is_healthy || String(item.key || '').toLowerCase().includes('healthy')) {
+            rec.has_healthy = true;
+          } else {
+            rec.disease_count += 1;
+          }
+        }
+        const sorted = Array.from(grouped.values()).sort((a, b) => {
+          if (b.disease_count !== a.disease_count) return b.disease_count - a.disease_count;
+          return a.crop_name.localeCompare(b.crop_name);
+        });
+        setSupportedCrops(sorted);
+      })
+      .catch(() => {
+        if (active) setCropsError(true);
+      })
+      .finally(() => {
+        if (active) setCropsLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [language]);
   const showApkDownload = !isNativeApp();
   const apkUrl = '/downloads/krishi-doctor.apk';
   const mandiBtnLabel =
@@ -258,52 +308,93 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* SUPPORTED CROPS */}
+      {/* SUPPORTED CROPS — DYNAMIC FROM LIVE BACKEND MODEL */}
       <section className="section">
         <div className="container">
           <div className="section-header">
             <span className="section-eyebrow">{t('cropsEyebrow')}</span>
-            <h2 className="section-title">{t('cropsTitle')}</h2>
+            <h2 className="section-title">
+              {supportedCrops.length > 0
+                ? hi
+                  ? `हमारे AI मॉडल द्वारा समर्थित सभी ${supportedCrops.length} फसलें`
+                  : `All ${supportedCrops.length} Crops Supported by Our Live AI Model`
+                : t('cropsTitle')}
+            </h2>
             <p className="section-subtitle">{t('cropsSubtitle')}</p>
           </div>
 
-          <div className="grid-2" style={{ alignItems: 'center' }}>
-            <div style={{ display: 'grid', gap: 14 }}>
-              <div className="card">
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 6 }}>
-                  <h3 style={{ margin: 0, color: 'var(--color-primary)', fontSize: '1.08rem' }}>{t('cropTomato')}</h3>
-                  <span className="badge badge-healthy">{t('lblTrained')}</span>
-                </div>
-                <p style={{ margin: 0, color: 'var(--color-text-secondary)', fontSize: '0.92rem' }}>{t('cropTomatoDesc')}</p>
-              </div>
-              <div className="card">
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 6 }}>
-                  <h3 style={{ margin: 0, color: 'var(--color-primary)', fontSize: '1.08rem' }}>{t('cropPotato')}</h3>
-                  <span className="badge badge-healthy">{t('lblTrained')}</span>
-                </div>
-                <p style={{ margin: 0, color: 'var(--color-text-secondary)', fontSize: '0.92rem' }}>{t('cropPotatoDesc')}</p>
-              </div>
-              <div className="card">
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 6 }}>
-                  <h3 style={{ margin: 0, color: 'var(--color-primary)', fontSize: '1.08rem' }}>{t('cropPepper')}</h3>
-                  <span className="badge badge-healthy">{t('lblTrained')}</span>
-                </div>
-                <p style={{ margin: 0, color: 'var(--color-text-secondary)', fontSize: '0.92rem' }}>{t('cropPepperDesc')}</p>
-              </div>
+          {cropsLoading && (
+            <div className="grid-4" style={{ gap: 12 }}>
+              {[1, 2, 3, 4].map((n) => (
+                <div key={n} className="skeleton" style={{ height: 84, borderRadius: 14 }} />
+              ))}
             </div>
+          )}
 
-            <div
-              className="card"
-              style={{ padding: 12, borderRadius: 'var(--radius-xl)', overflow: 'hidden' }}
-            >
-              <img
-                src="/images/crops-banner.jpg"
-                alt="Healthy tomato, potato, and bell pepper leaves with morning dew"
-                style={{ width: '100%', aspectRatio: '1 / 1', objectFit: 'cover', borderRadius: 20 }}
-                loading="lazy"
-              />
+          {!cropsLoading && cropsError && (
+            <div className="alert alert-warning">
+              {hi
+                ? 'फसलों की लाइव सूची अभी लोड नहीं हुई। कृपया नीचे "सभी फसलें देखें" पर क्लिक करें।'
+                : 'Could not load the live supported crop list right now. View the full catalog below.'}
             </div>
-          </div>
+          )}
+
+          {!cropsLoading && supportedCrops.length > 0 && (
+            <>
+              <div
+                className="grid-4"
+                style={{ gap: 12, marginBottom: 18 }}
+              >
+                {supportedCrops.map((c) => {
+                  const hasDiseases = c.disease_count > 0;
+                  return (
+                    <Link
+                      key={c.crop_key}
+                      to="/scan"
+                      className="card card-hover"
+                      style={{ padding: 14, display: 'flex', flexDirection: 'column', gap: 6 }}
+                    >
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 6 }}>
+                        <strong style={{ color: 'var(--color-primary)', fontSize: '0.98rem' }}>
+                          {c.crop_name}
+                        </strong>
+                        <span className={`badge ${hasDiseases ? 'badge-healthy' : 'badge-neutral'}`} style={{ fontSize: '0.7rem', flexShrink: 0 }}>
+                          {hasDiseases ? t('lblTrained') : hi ? 'केवल स्वस्थ' : 'Healthy Only'}
+                        </span>
+                      </div>
+                      <small style={{ color: 'var(--color-text-secondary)', fontSize: '0.8rem' }}>
+                        {hasDiseases
+                          ? hi
+                            ? `${c.disease_count} रोग वर्ग${c.has_healthy ? ' + स्वस्थ' : ''}`
+                            : `${c.disease_count} disease${c.disease_count > 1 ? 's' : ''}${c.has_healthy ? ' + healthy' : ''}`
+                          : hi
+                          ? 'अभी केवल स्वस्थ पत्ती वर्ग प्रशिक्षित'
+                          : 'Healthy-leaf screening only'}
+                      </small>
+                    </Link>
+                  );
+                })}
+              </div>
+
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, justifyContent: 'center' }}>
+                <Link to="/fruits-veg" className="btn btn-primary btn-sm">
+                  {hi ? 'फल और सब्जियां (44 सूचीबद्ध)' : 'Fruits & Vegetables Hub'}
+                </Link>
+                <Link to="/crops" className="btn btn-outline btn-sm">
+                  {hi ? 'सभी 77 वैश्विक फसलें देखें' : 'Browse All 77 Catalog Crops'}
+                </Link>
+                <Link to="/pests" className="btn btn-outline btn-sm">
+                  {hi ? '7 प्रमुख कीट स्कैनर' : '7-Pest AI Scanner'}
+                </Link>
+                <Link to="/nutrients" className="btn btn-outline btn-sm">
+                  {hi ? '8 पोषक तत्व जांच' : '8-Nutrient Screening'}
+                </Link>
+                <Link to="/transparency" className="btn btn-ghost btn-sm">
+                  {hi ? 'AI मॉडल पारदर्शिता रिपोर्ट' : 'Model Transparency'}
+                </Link>
+              </div>
+            </>
+          )}
         </div>
       </section>
 
