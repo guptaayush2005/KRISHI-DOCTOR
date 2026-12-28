@@ -5,11 +5,44 @@ Soil interpretations are rule-based calculations from farmer-entered lab values.
 Government schemes cite official .gov.in URLs with a clear last verification date.
 """
 
+from collections import OrderedDict
 from datetime import date
+import threading
+import time
 from typing import Any, Optional
 import requests
 
 from .config import GEMINI_API_KEY, GEMINI_MODEL, SUPPORTED_LANGUAGES
+
+_WEATHER_LOCK = threading.Lock()
+_GEO_CACHE: OrderedDict[str, tuple[float, dict[str, Any]]] = OrderedDict()
+_WEATHER_CACHE: OrderedDict[str, tuple[float, dict[str, Any]]] = OrderedDict()
+_CACHE_TTL_SECONDS = 1200  # 20 minutes — prevents Open-Meteo 429 on shared Render egress IP
+_GEO_TTL_SECONDS = 86400   # 24 hours — city coordinates do not change
+_CACHE_MAX_ENTRIES = 300
+_HTTP_HEADERS = {"User-Agent": "KrishiDoctor/2.0 (agricultural-assistant)"}
+
+
+def _cache_get(store: OrderedDict, key: str, ttl: int):
+    now = time.monotonic()
+    with _WEATHER_LOCK:
+        entry = store.get(key)
+        if not entry:
+            return None
+        ts, val = entry
+        if (now - ts) > ttl:
+            store.pop(key, None)
+            return None
+        store.move_to_end(key)
+        return val
+
+
+def _cache_set(store: OrderedDict, key: str, value: Any):
+    with _WEATHER_LOCK:
+        store[key] = (time.monotonic(), value)
+        store.move_to_end(key)
+        while len(store) > _CACHE_MAX_ENTRIES:
+            store.popitem(last=False)
 
 LANG_NAMES = {item["code"]: item["name"] for item in SUPPORTED_LANGUAGES}
 
@@ -98,6 +131,101 @@ def build_leaf_intelligence(quality: dict[str, Any], crop_key: Optional[str], st
 # 2. LIVE 5-DAY WEATHER FORECAST & ALERTS (OPEN-METEO)
 # ============================================================
 
+def _resolve_location_cached(location_query: str) -> dict[str, Any]:
+    norm = location_query.strip().lower()
+    cached = _cache_get(_GEO_CACHE, norm, _GEO_TTL_SECONDS)
+    if cached:
+        return dict(cached)
+
+    # Primary: Open-Meteo Geocoding
+    try:
+        geo_resp = requests.get(
+            "https://geocoding-api.open-meteo.com/v1/search",
+            params={"name": location_query.strip(), "count": 1, "language": "en", "format": "json", "countryCode": "IN"},
+            headers=_HTTP_HEADERS,
+            timeout=10,
+        )
+        if geo_resp.status_code == 200:
+            results = geo_resp.json().get("results") or []
+            if results:
+                loc = results[0]
+                out = {
+                    "name": loc.get("name"),
+                    "state": loc.get("admin1"),
+                    "country": loc.get("country"),
+                    "latitude": float(loc["latitude"]),
+                    "longitude": float(loc["longitude"]),
+                }
+                _cache_set(_GEO_CACHE, norm, out)
+                return dict(out)
+    except Exception:
+        pass
+
+    # Fallback: OpenStreetMap Nominatim (no API key, avoids Open-Meteo shared-IP 429)
+    try:
+        nom = requests.get(
+            "https://nominatim.openstreetmap.org/search",
+            params={"q": f"{location_query.strip()}, India", "format": "jsonv2", "limit": 1, "addressdetails": 1},
+            headers=_HTTP_HEADERS,
+            timeout=10,
+        )
+        if nom.status_code == 200:
+            rows = nom.json() or []
+            if rows:
+                row = rows[0]
+                addr = row.get("address") or {}
+                out = {
+                    "name": addr.get("city") or addr.get("town") or addr.get("county") or addr.get("state_district") or location_query.strip().title(),
+                    "state": addr.get("state"),
+                    "country": "India",
+                    "latitude": float(row["lat"]),
+                    "longitude": float(row["lon"]),
+                }
+                _cache_set(_GEO_CACHE, norm, out)
+                return dict(out)
+    except Exception:
+        pass
+
+    raise LookupError("Location not found in India. Try entering your district or nearest city.")
+
+
+def _fetch_wttr_fallback(lat: float, lon: float, use_hi: bool) -> tuple[dict[str, Any], list[dict[str, Any]], str]:
+    """Real live fallback weather provider (wttr.in) when Open-Meteo rate-limits (429)."""
+    r = requests.get(f"https://wttr.in/{lat:.4f},{lon:.4f}?format=j1", headers=_HTTP_HEADERS, timeout=12)
+    r.raise_for_status()
+    data = r.json()
+    cur = (data.get("current_condition") or [{}])[0]
+    desc = ((cur.get("weatherDesc") or [{}])[0]).get("value") or ("बदलता मौसम" if use_hi else "Variable weather")
+    cur_out = {
+        "temperature": float(cur.get("temp_C")) if cur.get("temp_C") is not None else None,
+        "feels_like": float(cur.get("FeelsLikeC")) if cur.get("FeelsLikeC") is not None else None,
+        "humidity": float(cur.get("humidity")) if cur.get("humidity") is not None else None,
+        "rain": float(cur.get("precipMM") or 0.0),
+        "wind_speed": float(cur.get("windspeedKmph")) if cur.get("windspeedKmph") is not None else None,
+        "weather_code": None,
+        "description": desc,
+        "time": cur.get("localObsDateTime"),
+    }
+    forecast_out: list[dict[str, Any]] = []
+    for day in (data.get("weather") or [])[:5]:
+        hourly = day.get("hourly") or []
+        rain_mm = sum(float(h.get("precipMM") or 0.0) for h in hourly)
+        rain_prob = max((int(float(h.get("chanceofrain") or 0)) for h in hourly), default=0)
+        wmax = max((float(h.get("windspeedKmph") or 0) for h in hourly), default=0.0)
+        h_desc = ((hourly[len(hourly) // 2].get("weatherDesc") or [{}])[0]).get("value") if hourly else desc
+        forecast_out.append({
+            "date": day.get("date"),
+            "weather_code": None,
+            "description": h_desc or desc,
+            "temp_max": float(day.get("maxtempC")) if day.get("maxtempC") is not None else None,
+            "temp_min": float(day.get("mintempC")) if day.get("mintempC") is not None else None,
+            "rain_mm": round(rain_mm, 1),
+            "rain_probability": rain_prob,
+            "wind_max_kmh": wmax,
+        })
+    return cur_out, forecast_out, "wttr.in Live Fallback API"
+
+
 def fetch_5day_forecast(
     location: Optional[str] = None,
     lat: Optional[float] = None,
@@ -106,71 +234,72 @@ def fetch_5day_forecast(
 ) -> dict[str, Any]:
     loc_meta = None
     if location and location.strip() and (lat is None or lon is None):
-        geo_resp = requests.get(
-            "https://geocoding-api.open-meteo.com/v1/search",
-            params={"name": location.strip(), "count": 1, "language": "en", "format": "json", "countryCode": "IN"},
-            timeout=10,
-        )
-        geo_resp.raise_for_status()
-        results = geo_resp.json().get("results") or []
-        if not results:
-            raise LookupError("Location not found in India. Try entering your district or nearest city.")
-        loc = results[0]
-        lat = loc["latitude"]
-        lon = loc["longitude"]
-        loc_meta = {
-            "name": loc.get("name"),
-            "state": loc.get("admin1"),
-            "country": loc.get("country"),
-            "latitude": lat,
-            "longitude": lon,
-        }
+        loc_meta = _resolve_location_cached(location)
+        lat = loc_meta["latitude"]
+        lon = loc_meta["longitude"]
     elif lat is not None and lon is not None:
         loc_meta = {"name": location or f"{lat:.2f}, {lon:.2f}", "state": None, "country": "IN", "latitude": lat, "longitude": lon}
     else:
         raise ValueError("Provide a district/city name or device coordinates.")
 
-    resp = requests.get(
-        "https://api.open-meteo.com/v1/forecast",
-        params={
-            "latitude": lat,
-            "longitude": lon,
-            "current": "temperature_2m,relative_humidity_2m,apparent_temperature,rain,precipitation,weather_code,wind_speed_10m",
-            "daily": "weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max,wind_speed_10m_max",
-            "timezone": "auto",
-            "forecast_days": 5,
-        },
-        timeout=12,
-    )
-    resp.raise_for_status()
-    payload = resp.json()
-    cur = payload.get("current") or {}
-    daily = payload.get("daily") or {}
-
     use_hi = lang != "en"
-    cur_code = cur.get("weather_code")
-    desc_en, desc_hi = WEATHER_CODES.get(cur_code, ("Variable weather", "बदलता मौसम"))
+    wx_key = f"{round(float(lat), 2)}:{round(float(lon), 2)}:{'hi' if use_hi else 'en'}"
+    cached_wx = _cache_get(_WEATHER_CACHE, wx_key, _CACHE_TTL_SECONDS)
+    if cached_wx:
+        return {**cached_wx, "location": loc_meta, "cached": True}
 
-    forecast = []
-    dates = daily.get("time") or []
-    for i, d_str in enumerate(dates):
-        code = (daily.get("weather_code") or [None])[i]
-        d_en, d_hi = WEATHER_CODES.get(code, ("Variable", "सामान्य"))
-        rain_mm = float((daily.get("precipitation_sum") or [0])[i] or 0)
-        rain_prob = int((daily.get("precipitation_probability_max") or [0])[i] or 0)
-        tmax = (daily.get("temperature_2m_max") or [None])[i]
-        tmin = (daily.get("temperature_2m_min") or [None])[i]
-        wmax = (daily.get("wind_speed_10m_max") or [None])[i]
-        forecast.append({
-            "date": d_str,
-            "weather_code": code,
-            "description": d_hi if use_hi else d_en,
-            "temp_max": tmax,
-            "temp_min": tmin,
-            "rain_mm": round(rain_mm, 1),
-            "rain_probability": rain_prob,
-            "wind_max_kmh": wmax,
-        })
+    source_name = "Open-Meteo Live API"
+    cur_out: Optional[dict[str, Any]] = None
+    forecast: list[dict[str, Any]] = []
+
+    try:
+        resp = requests.get(
+            "https://api.open-meteo.com/v1/forecast",
+            params={
+                "latitude": lat,
+                "longitude": lon,
+                "current": "temperature_2m,relative_humidity_2m,apparent_temperature,rain,precipitation,weather_code,wind_speed_10m",
+                "daily": "weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max,wind_speed_10m_max",
+                "timezone": "auto",
+                "forecast_days": 5,
+            },
+            headers=_HTTP_HEADERS,
+            timeout=10,
+        )
+        if resp.status_code == 200:
+            payload = resp.json()
+            cur = payload.get("current") or {}
+            daily = payload.get("daily") or {}
+            cur_code = cur.get("weather_code")
+            desc_en, desc_hi = WEATHER_CODES.get(cur_code, ("Variable weather", "बदलता मौसम"))
+            cur_out = {
+                "temperature": cur.get("temperature_2m"),
+                "feels_like": cur.get("apparent_temperature"),
+                "humidity": cur.get("relative_humidity_2m"),
+                "rain": cur.get("rain"),
+                "wind_speed": cur.get("wind_speed_10m"),
+                "weather_code": cur_code,
+                "description": desc_hi if use_hi else desc_en,
+                "time": cur.get("time"),
+            }
+            for i, d_str in enumerate(daily.get("time") or []):
+                code = (daily.get("weather_code") or [None])[i]
+                d_en, d_hi = WEATHER_CODES.get(code, ("Variable", "सामान्य"))
+                forecast.append({
+                    "date": d_str,
+                    "weather_code": code,
+                    "description": d_hi if use_hi else d_en,
+                    "temp_max": (daily.get("temperature_2m_max") or [None])[i],
+                    "temp_min": (daily.get("temperature_2m_min") or [None])[i],
+                    "rain_mm": round(float((daily.get("precipitation_sum") or [0])[i] or 0), 1),
+                    "rain_probability": int((daily.get("precipitation_probability_max") or [0])[i] or 0),
+                    "wind_max_kmh": (daily.get("wind_speed_10m_max") or [None])[i],
+                })
+    except Exception:
+        cur_out = None
+
+    if cur_out is None:
+        cur_out, forecast, source_name = _fetch_wttr_fallback(float(lat), float(lon), use_hi)
 
     # Real data-driven agricultural alerts & precautions
     alerts: list[dict[str, str]] = []
@@ -179,7 +308,7 @@ def fetch_5day_forecast(
     max_temp_5d = max((d["temp_max"] for d in forecast if d["temp_max"] is not None), default=25.0)
     min_temp_5d = min((d["temp_min"] for d in forecast if d["temp_min"] is not None), default=15.0)
     max_wind_5d = max((d["wind_max_kmh"] for d in forecast if d["wind_max_kmh"] is not None), default=0.0)
-    humidity = float(cur.get("relative_humidity_2m") or 0)
+    humidity = float(cur_out.get("humidity") or 0)
 
     if max_rain_day >= 15 or total_rain_5d >= 30:
         alerts.append({
@@ -264,22 +393,15 @@ def fetch_5day_forecast(
             ),
         })
 
-    return {
-        "source": "Open-Meteo Live API",
+    result = {
+        "source": source_name,
         "location": loc_meta,
-        "current": {
-            "temperature": cur.get("temperature_2m"),
-            "feels_like": cur.get("apparent_temperature"),
-            "humidity": cur.get("relative_humidity_2m"),
-            "rain": cur.get("rain"),
-            "wind_speed": cur.get("wind_speed_10m"),
-            "weather_code": cur_code,
-            "description": desc_hi if use_hi else desc_en,
-            "time": cur.get("time"),
-        },
+        "current": cur_out,
         "forecast": forecast,
         "alerts": alerts,
     }
+    _cache_set(_WEATHER_CACHE, wx_key, result)
+    return result
 
 
 # ============================================================

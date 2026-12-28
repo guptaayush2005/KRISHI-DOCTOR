@@ -239,6 +239,68 @@ def test_public_upload_serves_valid_public_image_only():
     assert client.get("/uploads/does_not_exist.jpg").status_code == 404
 
 
+def test_weather_429_falls_back_to_wttr_and_caches(monkeypatch):
+    from app import phase3_services
+
+    phase3_services._WEATHER_CACHE.clear()
+    phase3_services._GEO_CACHE.clear()
+    calls = []
+
+    class DummyResp:
+        def __init__(self, status_code, payload):
+            self.status_code = status_code
+            self._payload = payload
+
+        def json(self):
+            return self._payload
+
+        def raise_for_status(self):
+            if self.status_code >= 400:
+                raise RuntimeError(f"HTTP {self.status_code}")
+
+    def fake_get(url, params=None, headers=None, timeout=10):
+        calls.append(url)
+        if "open-meteo.com" in url:
+            return DummyResp(429, {})
+        if "wttr.in" in url:
+            return DummyResp(
+                200,
+                {
+                    "current_condition": [
+                        {
+                            "temp_C": "24",
+                            "FeelsLikeC": "25",
+                            "humidity": "62",
+                            "precipMM": "0.0",
+                            "windspeedKmph": "9",
+                            "weatherDesc": [{"value": "Clear"}],
+                            "localObsDateTime": "2026-12-28 10:00 PM",
+                        }
+                    ],
+                    "weather": [
+                        {
+                            "date": "2026-12-28",
+                            "maxtempC": "27",
+                            "mintempC": "13",
+                            "hourly": [{"precipMM": "0.0", "chanceofrain": "5", "windspeedKmph": "10", "weatherDesc": [{"value": "Sunny"}]}],
+                        }
+                    ],
+                },
+            )
+        raise AssertionError(f"Unexpected URL {url}")
+
+    monkeypatch.setattr(phase3_services.requests, "get", fake_get)
+    r1 = phase3_services.fetch_5day_forecast(lat=25.26, lon=83.27, lang="en")
+    assert r1["source"] == "wttr.in Live Fallback API"
+    assert r1["current"]["temperature"] == 24.0
+    n_after_first = len(calls)
+
+    # Second call should serve from cache (zero extra outbound requests)
+    r2 = phase3_services.fetch_5day_forecast(lat=25.26, lon=83.27, lang="en")
+    assert r2["cached"] is True
+    assert len(calls) == n_after_first
+
+
 def test_all_three_onnx_model_artifacts_present():
     model_dir = config.PROJECT_ROOT / "model"
     assert (model_dir / "v3_effv2s_int8.onnx").is_file()
