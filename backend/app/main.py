@@ -95,12 +95,24 @@ async def lifespan(_app: FastAPI):
     try:
         from .database import SessionLocal
         with SessionLocal() as seed_db:
-            ensure_seed_articles(seed_db)
-            ensure_govt_seed(seed_db)
-            get_or_create_commission(seed_db)
-            ensure_global_catalog_seed(seed_db)
-            ensure_wave23_seed(seed_db)
-            ensure_wave45_seed(seed_db)
+            from sqlalchemy.exc import IntegrityError
+
+            for step_name, step_fn in (
+                ("seed_articles", ensure_seed_articles),
+                ("govt_seed", ensure_govt_seed),
+                ("mandi_commission", get_or_create_commission),
+                ("global_catalog", ensure_global_catalog_seed),
+                ("wave23_seed", ensure_wave23_seed),
+                ("wave45_seed", ensure_wave45_seed),
+            ):
+                try:
+                    step_fn(seed_db)
+                except IntegrityError:
+                    seed_db.rollback()
+                    logger.info("Seed step '%s' skipped duplicate rows already present.", step_name)
+                except Exception as step_exc:
+                    seed_db.rollback()
+                    logger.warning("Seed step '%s' warning: %s", step_name, step_exc)
             # Secure env-only admin bootstrap (never hardcodes passwords in code!)
             adm_id = os.getenv("ADMIN_ID", "").strip()
             adm_pw = os.getenv("ADMIN_PASSWORD", "")

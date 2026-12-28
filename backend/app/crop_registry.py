@@ -30,16 +30,16 @@ UNSUPPORTED_CROP_MESSAGE_EN = (
     "You can ask questions about this crop in AI Assistant or consult a verified agricultural expert."
 )
 
-# Priority expansion roadmap (12 key Indian crops)
+# Priority expansion roadmap (12 key Indian crops — exact catalog crop_keys)
 PRIORITY_12_CROPS = {
     "wheat", "rice", "maize", "tomato", "potato", "mustard",
-    "sugarcane", "cotton", "chilli", "onion", "soybean", "chickpea",
+    "sugarcane", "cotton", "green_chilli", "onion", "soybean", "chickpea",
 }
 
 # Initial practical pilot focus (Uttar Pradesh — Chandauli & nearby Purvanchal districts)
 CHANDAULI_PILOT_CROPS = {
     "rice", "wheat", "maize", "potato", "tomato", "mustard",
-    "chickpea", "pigeon_pea", "lentil", "onion", "garlic", "brinjal", "chilli", "pea", "sugarcane",
+    "chickpea", "pigeon_pea", "lentil", "onion", "garlic", "brinjal", "green_chilli", "peas", "sugarcane",
 }
 
 # Direct mapping between catalog crop_key and live v3_class_names.json prefix

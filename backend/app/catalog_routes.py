@@ -17,7 +17,12 @@ from .models import (
     ModelVersion,
     User,
 )
-from .crop_registry import get_crop_registry_detail, list_crop_registry
+from .crop_registry import (
+    CATALOG_TO_MODEL_PREFIX,
+    _model_classes_by_prefix,
+    get_crop_registry_detail,
+    list_crop_registry,
+)
 from .storage_service import get_storage_status
 
 router = APIRouter()
@@ -68,6 +73,9 @@ def list_global_crops(
     order_rank = {"trained": 0, "in_testing": 1, "coming_soon": 2}
     rows.sort(key=lambda c: (order_rank.get(c.support_status, 9), c.name_en.lower()))
 
+    # Merge real ONNX model class counts so Wave-2 crops never display "0 trained classes"
+    prefix_map = _model_classes_by_prefix()
+
     needle = (search or "").strip().lower()
     items = []
     for c in rows:
@@ -78,6 +86,8 @@ def list_global_crops(
             or needle in c.crop_key.lower()
         ):
             continue
+        pref = CATALOG_TO_MODEL_PREFIX.get(c.crop_key.lower())
+        onnx_count = len(prefix_map[pref]["all"]) if pref and pref in prefix_map else 0
         items.append({
             "crop_key": c.crop_key,
             "name_en": c.name_en,
@@ -87,7 +97,7 @@ def list_global_crops(
             "category_label": CATEGORY_LABELS.get(c.category, {"en": c.category, "hi": c.category}),
             "support_status": c.support_status,
             "region_tags": c.region_tags,
-            "trained_classes_count": trained_counts.get(c.id, 0),
+            "trained_classes_count": max(trained_counts.get(c.id, 0), onnx_count),
             "planned_diseases_count": planned_counts.get(c.id, 0),
             "reference_source": c.reference_source,
         })

@@ -376,6 +376,26 @@ def test_crop_support_registry_distinguishes_four_capabilities():
     assert t["disease_model"]["has_healthy_class"] is True
     assert t["disease_model"]["field_test_accuracy_pct"] == 68.22
 
+    # Ensure /api/catalog/crops also reports real ONNX class counts (no "0 trained classes" on Wave-2 crops)
+    with SessionLocal() as db:
+        for k, en, hi, cat in (
+            ("apple", "Apple", "सेब", "fruit"),
+            ("banana", "Banana", "केला", "fruit"),
+            ("green_chilli", "Green Chilli", "हरी मिर्च", "vegetable"),
+            ("peas", "Peas", "मटर", "vegetable"),
+        ):
+            if not db.query(CropCatalog).filter_by(crop_key=k).first():
+                db.add(CropCatalog(crop_key=k, name_en=en, name_hi=hi, category=cat, support_status="trained" if k in ("apple", "banana") else "coming_soon"))
+        db.commit()
+
+    r_cat = client.get("/api/catalog/crops")
+    assert r_cat.status_code == 200
+    by_key = {c["crop_key"]: c for c in r_cat.json()["crops"]}
+    assert by_key["apple"]["trained_classes_count"] == 4
+    assert by_key["banana"]["trained_classes_count"] == 7
+    assert client.get("/api/registry/crops/green_chilli").json()["is_priority_12"] is True
+    assert client.get("/api/registry/crops/peas").json()["is_chandauli_pilot_crop"] is True
+
 
 def test_all_three_onnx_model_artifacts_present():
     model_dir = config.PROJECT_ROOT / "model"
