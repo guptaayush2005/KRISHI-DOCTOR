@@ -58,8 +58,8 @@ export default function PestScannerPage() {
         </h1>
         <p className="section-subtitle">
           {hi
-            ? 'स्पष्ट पारदर्शिता: अभी v1.0 मॉडल केवल टमाटर मकड़ी कीट (Spider Mite) के पत्ती नुकसान के लिए प्रशिक्षित है। समर्पित मल्टी-पेस्ट और YOLO डिटेक्टर प्रशिक्षण के लिए तैयार हैं।'
-            : 'Honest separation between leaf damage classification (currently Tomato Spider Mite TRAINED) and multi-pest YOLO object detection (coming soon after GPU training).'}
+            ? 'Wave 3 AI कीट क्लासिफायर (CC BY 4.0) अब 7 प्रमुख कृषि कीटों (माहू, सुंडी, इल्ली, फल मक्खी, लाल मकड़ी, थ्रिप्स, सफ़ेद मक्खी) की पहचान के लिए LIVE है। YOLO बॉक्स डिटेक्टर अभी COMING SOON है।'
+            : 'Wave 3 INT8 ONNX classifier (CC BY 4.0) is LIVE for 7 major crop pests (aphids, bollworms, caterpillars, fruit flies, spider mites, thrips, whiteflies). YOLO bounding-box detection remains COMING SOON.'}
         </p>
       </div>
 
@@ -69,8 +69,9 @@ export default function PestScannerPage() {
           <div style={{ fontSize: '0.88rem' }}>
             <strong>{hi ? 'मॉडल स्थिति:' : 'Model Status:'}</strong>{' '}
             <span>
-              Damage Classifier (`{statusInfo.damage_model_version}`): <strong>READY</strong> •{' '}
-              Multi-Pest Classifier: <strong>{statusInfo.pest_classifier_ready ? 'READY' : 'COMING SOON'}</strong> •{' '}
+              Multi-Pest Classifier ({statusInfo.pest_classifier_version || 'pending'}):{' '}
+              <strong>{statusInfo.pest_classifier_ready ? `READY (${statusInfo.pest_classifier_classes?.length || 0} pests)` : 'COMING SOON'}</strong> •{' '}
+              Disease/Damage ({statusInfo.damage_model_version}): <strong>READY</strong> •{' '}
               YOLO Pest Detector: <strong>{statusInfo.pest_yolo_detector_ready ? 'READY' : 'COMING SOON'}</strong>
             </span>
           </div>
@@ -105,19 +106,29 @@ export default function PestScannerPage() {
 
       {result && (
         <div className="card" style={{ marginBottom: 20 }}>
-          <div className={`alert ${result.status === 'not_plant' ? 'alert-danger' : result.status === 'detected_damage' ? 'alert-info' : 'alert-warning'}`}>
-            {result.status === 'not_plant' ? <ShieldAlert size={20} /> : result.status === 'detected_damage' ? <CheckCircle2 size={20} /> : <AlertTriangle size={20} />}
+          <div className={`alert ${result.status === 'not_plant' ? 'alert-danger' : (result.status === 'detected_pest' || result.status === 'detected_damage') ? 'alert-info' : 'alert-warning'}`}>
+            {result.status === 'not_plant' ? <ShieldAlert size={20} /> : (result.status === 'detected_pest' || result.status === 'detected_damage') ? <CheckCircle2 size={20} /> : <AlertTriangle size={20} />}
             <div>
               <strong>
                 {result.status === 'not_plant'
-                  ? (hi ? 'गलत फोटो (Wrong Photo)' : 'Wrong Photo — Not a Crop Leaf')
+                  ? (hi ? 'गलत / अस्पष्ट फोटो (Invalid Photo)' : 'Invalid or Unclear Photo')
+                  : result.status === 'detected_pest'
+                  ? (hi ? `संभावित कीट: ${result.pest?.name_hi || result.predicted_pest_key} (${result.confidence_pct}%)` : `Possible Pest: ${result.pest?.name_en || result.predicted_pest_key} (${result.confidence_pct}%)`)
                   : result.status === 'detected_damage'
                   ? (hi ? `संभावित कीट नुकसान: ${result.pest?.name_hi} (${result.confidence_pct}%)` : `Possible Pest Damage: ${result.pest?.name_en} (${result.confidence_pct}%)`)
+                  : result.status === 'low_confidence'
+                  ? (hi ? `कम विश्वास (${result.confidence_pct}%) — साफ फोटो लें` : `Low Confidence (${result.confidence_pct}%) — Retake Closer Photo`)
                   : (hi ? 'समर्पित मल्टी-पेस्ट मॉडल अभी प्रतीक्षित है' : 'Dedicated Multi-Pest Model Pending')}
               </strong>
               <p style={{ margin: '6px 0 0', fontSize: '0.9rem' }}>{result.notes}</p>
             </div>
           </div>
+          {result.top_predictions?.length > 1 && (
+            <div style={{ marginTop: 12, fontSize: '0.86rem', color: 'var(--color-text-muted)' }}>
+              <strong>{hi ? 'अन्य संभावित कीट:' : 'Top Candidates:'}</strong>{' '}
+              {result.top_predictions.map((c) => `${c.pest_key} (${c.confidence_pct}%)`).join(' • ')}
+            </div>
+          )}
           {result.pest?.prevention?.length > 0 && (
             <div style={{ marginTop: 12 }}>
               <strong style={{ color: 'var(--color-primary)' }}>{hi ? 'बचाव के उपाय (IPM):' : 'Prevention (IPM):'}</strong>

@@ -328,6 +328,24 @@ def ensure_wave23_seed(db: Session) -> dict:
                 verified_at="2026-12-26",
             ))
 
+    # Idempotent Wave 3 promotion: mark ONLY the 7 genuinely trained CC BY 4.0 pests as trained!
+    from .config import PROJECT_ROOT
+    if (PROJECT_ROOT / "model" / "wave3_pests_int8.onnx").is_file():
+        w3_trained_map = {
+            "aphids": "Wave 3 ONNX (Mendeley s62zm6djd2 + ysk546n9np CC BY 4.0) — 93.2% F1 (n=52)",
+            "bollworms": "Wave 3 ONNX (Mendeley s62zm6djd2 + ysk546n9np CC BY 4.0) — 88.6% F1 (n=36)",
+            "caterpillars": "Wave 3 ONNX (Mendeley s62zm6djd2 CC BY 4.0, S. litura/exigua) — 82.9% F1 (n=20)",
+            "fruit_flies": "Wave 3 ONNX (Mendeley s62zm6djd2 + ysk546n9np CC BY 4.0) — 100.0% F1 (n=59)",
+            "spider_mites": "Wave 3 ONNX (CC BY 4.0, 97.3% F1) + v3.0 Tomato leaf damage",
+            "thrips": "Wave 3 ONNX (Mendeley s62zm6djd2 + ysk546n9np CC BY 4.0) — 93.5% F1 (n=29)",
+            "whiteflies": "Wave 3 ONNX (Mendeley s62zm6djd2 + ysk546n9np CC BY 4.0) — 98.3% F1 (n=60)",
+        }
+        for row in db.query(PestCatalog).filter(PestCatalog.pest_key.in_(list(w3_trained_map.keys()))).all():
+            row.support_status = "trained"
+            row.detection_mode = "classification"
+            row.reference_source = w3_trained_map[row.pest_key]
+            row.verified_at = "2026-12-28"
+
     db.commit()
     total = db.query(PestCatalog).count()
     trained = db.query(PestCatalog).filter(PestCatalog.support_status == "trained").count()

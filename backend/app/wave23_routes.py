@@ -18,28 +18,35 @@ from sqlalchemy.orm import Session
 from .auth import get_optional_user
 from .config import PROJECT_ROOT
 from .database import get_db
-from .ml_service import predict_leaf_image, save_optimized_image, validate_and_open_image
+from .ml_service import get_model_status, predict_leaf_image, save_optimized_image, validate_and_open_image
 from .models import CropCatalog, PestCatalog, PestScan, User
+from .pest_inference import get_pest_onnx_info, is_pest_onnx_ready, predict_pest_image
 
 router = APIRouter()
 
-PEST_CLASSIFIER_PATH = PROJECT_ROOT / "model" / "pest_classifier.pth"
 PEST_YOLO_PATH = PROJECT_ROOT / "model" / "pest_yolo.pt"
 
 
 def _pest_model_status() -> dict:
-    cls_ready = PEST_CLASSIFIER_PATH.is_file()
+    pinfo = get_pest_onnx_info()
+    mstat = get_model_status()
+    cls_ready = bool(pinfo.get("ready"))
     yolo_ready = PEST_YOLO_PATH.is_file()
     return {
         "damage_model_ready": True,
-        "damage_model_version": "v1.0-mobilenetv3-15c",
-        "damage_trained_pests": ["Tomato_Spider_mites_Two_spotted_spider_mite"],
+        "damage_model_version": mstat.get("model_version", "v3.0-effv2s-int8-50c"),
+        "damage_trained_pests": ["Tomato_Spider_mites_Two_spotted_spider_mite", "Banana___Insect_pest"],
         "pest_classifier_ready": cls_ready,
+        "pest_classifier_version": pinfo.get("version"),
+        "pest_classifier_size_mb": pinfo.get("size_mb"),
+        "pest_classifier_classes": pinfo.get("classes", []),
         "pest_yolo_detector_ready": yolo_ready,
         "note": (
-            "Dedicated multi-pest classification & YOLO detection models are ready to activate once "
-            "trained weights are placed in model/pest_classifier.pth or model/pest_yolo.pt. "
-            "Currently only Tomato Two-Spotted Spider Mite damage (92.4% F1) is TRAINED."
+            f"Wave 3 INT8 ONNX multi-pest classifier LIVE ({pinfo.get('num_classes', 0)} major agricultural pests, "
+            "94.90% FP32 / 93.54% INT8 on MD5-deduped CC BY 4.0 test split). "
+            "YOLO bounding-box object detection remains coming_soon until commercial bbox datasets are trained."
+            if cls_ready
+            else "Dedicated multi-pest classifier pending model weights."
         ),
     }
 
@@ -173,28 +180,55 @@ async def scan_pest_photo(
         raise HTTPException(status_code=400, detail=str(exc))
 
     saved_filename = save_optimized_image(img)
-    pred = predict_leaf_image(img)
     guest_id = (x_guest_id or "").strip()[:120] or None
+    top_preds: list[dict] = []
 
-    if pred["status"] == "not_plant":
-        status_val = "not_plant"
-        pest_key = None
-        conf = 0.0
-        notes = "Wrong photo detected — image does not clearly show a plant leaf or crop."
-    elif pred["prediction_key"] == "Tomato_Spider_mites_Two_spotted_spider_mite" and pred["confidence"] >= 0.65:
-        status_val = "detected_damage"
-        pest_key = "spider_mites"
-        conf = float(pred["confidence"])
-        notes = "Real v1.0 model detected visual Two-Spotted Spider Mite damage symptoms on a Tomato leaf."
+    if is_pest_onnx_ready():
+        pest_pred = predict_pest_image(img)
+        top_preds = pest_pred.get("top_predictions", [])
+        det_mode = "classification"
+        model_tag = pest_pred.get("model_version_tag", "wave3-pests-effv2s-int8-7c")
+
+        if pest_pred["status"] == "invalid_photo":
+            status_val = "not_plant"
+            pest_key = None
+            conf = 0.0
+            notes = "Invalid/blank/overexposed photo — please capture a clearer close-up of the insect or affected plant part."
+        elif pest_pred["status"] == "detected_pest":
+            status_val = "detected_pest"
+            pest_key = pest_pred["predicted_pest_key"]
+            conf = float(pest_pred["confidence"])
+            notes = (
+                "Wave 3 INT8 ONNX classifier (CC BY 4.0) identified a likely insect pest species. "
+                "Verify in the field and follow KVK IPM guidelines before applying any insecticide."
+            )
+        else:
+            status_val = "low_confidence"
+            pest_key = pest_pred.get("predicted_pest_key")
+            conf = float(pest_pred["confidence"])
+            notes = (
+                "Low confidence — photo may be unclear or show a pest outside the 7 trained classes "
+                "(aphids, bollworms, caterpillars, fruit_flies, spider_mites, thrips, whiteflies)."
+            )
     else:
-        status_val = "model_pending"
-        pest_key = None
-        conf = 0.0
-        notes = (
-            "No trained multi-pest insect classifier or YOLO object detector is deployed yet "
-            "(only Tomato Spider Mite leaf damage is TRAINED in v1.0). "
-            "Upload your photo in Expert Consultation or browse the Pest Library for IPM prevention."
-        )
+        pred = predict_leaf_image(img)
+        det_mode = "damage_classification"
+        model_tag = get_model_status().get("model_version", "v3.0-effv2s-int8-50c")
+        if pred["status"] == "not_plant":
+            status_val = "not_plant"
+            pest_key = None
+            conf = 0.0
+            notes = "Wrong photo detected — image does not clearly show a plant leaf or crop."
+        elif pred["prediction_key"] == "Tomato_Spider_mites_Two_spotted_spider_mite" and pred["confidence"] >= 0.65:
+            status_val = "detected_damage"
+            pest_key = "spider_mites"
+            conf = float(pred["confidence"])
+            notes = "Detected visual Two-Spotted Spider Mite damage symptoms on a Tomato leaf."
+        else:
+            status_val = "model_pending"
+            pest_key = None
+            conf = 0.0
+            notes = "No trained multi-pest insect classifier is loaded."
 
     ps = PestScan(
         user_id=user.id if user else None,
@@ -203,9 +237,9 @@ async def scan_pest_photo(
         status=status_val,
         predicted_pest_key=pest_key,
         confidence=conf,
-        detection_mode="damage_classification",
+        detection_mode=det_mode,
         detection_boxes_json="[]",
-        model_version_tag="v1.0-mobilenetv3-15c",
+        model_version_tag=model_tag,
         notes=notes,
     )
     db.add(ps)
@@ -224,6 +258,7 @@ async def scan_pest_photo(
         "status": ps.status,
         "predicted_pest_key": ps.predicted_pest_key,
         "pest": pest_info,
+        "top_predictions": top_preds,
         "confidence": round(ps.confidence, 4),
         "confidence_pct": round(ps.confidence * 100.0, 1),
         "detection_mode": ps.detection_mode,

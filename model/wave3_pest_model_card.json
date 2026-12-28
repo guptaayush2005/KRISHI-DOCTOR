@@ -1,0 +1,152 @@
+{
+  "evaluated_at": "2026-12-28T07:24:59.934613+00:00",
+  "architecture": "efficientnet_v2_s",
+  "commercial_only": true,
+  "num_classes": 7,
+  "classes": [
+    "aphids",
+    "bollworms",
+    "caterpillars",
+    "fruit_flies",
+    "spider_mites",
+    "thrips",
+    "whiteflies"
+  ],
+  "temperature": 0.8616,
+  "val": {
+    "top1_accuracy_pct": 94.9,
+    "macro_precision_pct": 93.21,
+    "macro_recall_pct": 93.78,
+    "macro_f1_pct": 93.41,
+    "ece": 0.0205,
+    "num_images": 294,
+    "per_class": [
+      {
+        "class_key": "aphids",
+        "support": 52,
+        "precision_pct": 94.1,
+        "recall_pct": 92.3,
+        "f1_pct": 93.2
+      },
+      {
+        "class_key": "bollworms",
+        "support": 36,
+        "precision_pct": 91.2,
+        "recall_pct": 86.1,
+        "f1_pct": 88.6
+      },
+      {
+        "class_key": "caterpillars",
+        "support": 20,
+        "precision_pct": 81.0,
+        "recall_pct": 85.0,
+        "f1_pct": 82.9
+      },
+      {
+        "class_key": "fruit_flies",
+        "support": 59,
+        "precision_pct": 100.0,
+        "recall_pct": 100.0,
+        "f1_pct": 100.0
+      },
+      {
+        "class_key": "spider_mites",
+        "support": 38,
+        "precision_pct": 100.0,
+        "recall_pct": 94.7,
+        "f1_pct": 97.3
+      },
+      {
+        "class_key": "thrips",
+        "support": 29,
+        "precision_pct": 87.9,
+        "recall_pct": 100.0,
+        "f1_pct": 93.5
+      },
+      {
+        "class_key": "whiteflies",
+        "support": 60,
+        "precision_pct": 98.3,
+        "recall_pct": 98.3,
+        "f1_pct": 98.3
+      }
+    ],
+    "confusion_matrix": [
+      [
+        48,
+        0,
+        0,
+        0,
+        0,
+        4,
+        0
+      ],
+      [
+        0,
+        31,
+        4,
+        0,
+        0,
+        0,
+        1
+      ],
+      [
+        0,
+        3,
+        17,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        59,
+        0,
+        0,
+        0
+      ],
+      [
+        2,
+        0,
+        0,
+        0,
+        36,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        29,
+        0
+      ],
+      [
+        1,
+        0,
+        0,
+        0,
+        0,
+        0,
+        59
+      ]
+    ]
+  },
+  "test": null,
+  "field_test": null,
+  "promotion_gate": {
+    "passed": false,
+    "baseline_version": "v1.0-mobilenetv3-15c",
+    "delta_top1_vs_baseline": 1.12,
+    "delta_macro_f1_vs_baseline": 0.04,
+    "existing_class_regressions": [],
+    "reasons": [
+      "No independent real-world field_test split evaluated (required before production promotion)."
+    ]
+  }
+}
