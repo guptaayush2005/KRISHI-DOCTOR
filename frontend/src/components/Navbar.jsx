@@ -40,8 +40,8 @@ export default function Navbar() {
   const hi = language === 'hi' || language === 'bho';
   const navItems = [
     { to: '/', label: t('navHome'), icon: Home, end: true },
-    { to: '/scan', label: hi ? 'फसल डॉक्टर' : 'Crop Doctor', icon: ScanLine },
-    { to: '/pests', label: hi ? 'कीट जांच' : 'Pest Detection', icon: ScanLine },
+    { to: '/scan', label: hi ? 'फसल डॉक्टर' : 'Scan', icon: ScanLine },
+    { to: '/pests', label: hi ? 'कीट जांच' : 'Pests', icon: ScanLine },
     { to: '/nutrients', label: hi ? 'पोषण' : 'Nutrients', icon: CloudSun },
     { to: '/mandi', label: hi ? 'मंडी भाव' : 'Mandi', icon: CloudSun },
     { to: '/sahayata-kendra', label: hi ? 'योजनाएं' : 'Schemes', icon: Landmark },
@@ -49,8 +49,8 @@ export default function Navbar() {
     { to: '/advisory', label: hi ? 'सलाह' : 'Advisory', icon: CloudSun },
     { to: '/community', label: hi ? 'समुदाय' : 'Community', icon: Users },
     { to: '/live-experts', label: hi ? 'विशेषज्ञ' : 'Experts', icon: Users },
-    { to: '/assistant', label: hi ? 'AI डॉक्टर' : 'Ask AI Doctor', icon: MessageSquare },
-    { to: '/dashboard', label: hi ? 'मेरी हिस्ट्री' : 'My History', icon: LayoutDashboard },
+    { to: '/assistant', label: hi ? 'AI डॉक्टर' : 'AI', icon: MessageSquare },
+    { to: '/dashboard', label: hi ? 'हिस्ट्री' : 'History', icon: LayoutDashboard },
     ...(user?.role === 'expert' ? [{ to: '/expert/dashboard', label: hi ? 'विशेषज्ञ पैनल' : 'Expert Panel', icon: Shield }] : []),
     ...(user?.role === 'admin' ? [{ to: '/admin', label: t('navAdmin'), icon: Shield }] : []),
   ];

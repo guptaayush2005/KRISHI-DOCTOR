@@ -251,8 +251,8 @@ button, input, textarea, select {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  flex-shrink: 1;
-  min-width: 0;
+  flex-shrink: 0;
+  white-space: nowrap;
 }
 
 .brand-mark {
@@ -326,9 +326,9 @@ button, input, textarea, select {
 }
 
 .nav-link {
-  padding: 6px 8px;
+  padding: 5px 6px;
   border-radius: var(--radius-sm);
-  font-size: 0.81rem;
+  font-size: 0.78rem;
   font-weight: 600;
   color: var(--color-text-secondary);
   transition: background 0.16s ease, color 0.16s ease;
