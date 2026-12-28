@@ -259,6 +259,26 @@ def _call_gemini(
         contents.append({"role": role, "parts": [{"text": item["content"]}]})
     contents.append({"role": "user", "parts": [{"text": message}]})
 
+    clean_key = GEMINI_API_KEY.strip()
+    try:
+        from google import genai  # type: ignore
+        from google.genai import types  # type: ignore
+
+        client = genai.Client(api_key=clean_key)
+        prompt_text = f"{system_prompt}\n\n" + "\n".join(
+            f"{'Farmer' if it['role'] == 'user' else 'Assistant'}: {it['content']}" for it in history[-6:]
+        ) + f"\nFarmer: {message}"
+        resp = client.models.generate_content(
+            model=GEMINI_MODEL,
+            contents=prompt_text,
+            config=types.GenerateContentConfig(temperature=0.4, max_output_tokens=700),
+        )
+        txt = (getattr(resp, "text", None) or "").strip()
+        if txt:
+            return txt
+    except Exception:
+        pass
+
     url = f"https://generativelanguage.googleapis.com/v1beta/models/{GEMINI_MODEL}:generateContent"
     payload = {
         "system_instruction": {"parts": [{"text": system_prompt}]},
@@ -266,7 +286,12 @@ def _call_gemini(
         "generationConfig": {"temperature": 0.4, "maxOutputTokens": 700},
     }
     try:
-        resp = requests.post(url, params={"key": GEMINI_API_KEY}, json=payload, timeout=18)
+        resp = requests.post(
+            url,
+            headers={"x-goog-api-key": clean_key, "Content-Type": "application/json"},
+            json=payload,
+            timeout=18,
+        )
         resp.raise_for_status()
         data = resp.json()
         candidates = data.get("candidates", [])

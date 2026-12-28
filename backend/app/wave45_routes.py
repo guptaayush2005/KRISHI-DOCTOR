@@ -318,7 +318,8 @@ def rag_farmer_assistant(
     gemini_status = None
 
     if GEMINI_API_KEY:
-        models_to_try = list(dict.fromkeys([GEMINI_MODEL, "gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash"]))
+        clean_key = GEMINI_API_KEY.strip()
+        models_to_try = list(dict.fromkeys([GEMINI_MODEL, "gemini-2.5-flash", "gemini-2.5-flash-lite"]))
         prompt = (
             f"You are KRISHI DOCTOR (NEXTAAPX), a responsible multilingual agricultural assistant. "
             f"Respond strictly in {lang_name}. Use ONLY the verified agricultural context below when citing specifics. "
@@ -326,28 +327,64 @@ def rag_farmer_assistant(
             f"VERIFIED CONTEXT:\n{context_block}\n\n"
             f"FARMER QUESTION:\n{payload.message}"
         )
-        for mname in models_to_try:
-            try:
-                r = requests.post(
-                    f"https://generativelanguage.googleapis.com/v1beta/models/{mname}:generateContent",
-                    params={"key": GEMINI_API_KEY},
-                    json={"contents": [{"parts": [{"text": prompt}]}]},
-                    timeout=18,
-                )
-                gemini_status = f"http_{r.status_code}:{mname}"
-                if r.status_code == 200:
-                    cands = r.json().get("candidates") or []
-                    if cands:
-                        reply_text = cands[0].get("content", {}).get("parts", [{}])[0].get("text", "").strip()
-                        if reply_text:
-                            engine = f"rag_gemini_{mname}"
+        # 1. Official google-genai SDK (supports both legacy AIza & newer AI Studio key formats)
+        try:
+            from google import genai  # type: ignore
+
+            client = genai.Client(api_key=clean_key)
+            for mname in models_to_try:
+                try:
+                    resp = client.models.generate_content(model=mname, contents=prompt)
+                    txt = (getattr(resp, "text", None) or "").strip()
+                    if txt:
+                        reply_text = txt
+                        engine = f"rag_gemini_{mname}"
+                        gemini_status = f"sdk_ok:{mname}"
+                        break
+                except Exception as exc:
+                    msg = str(exc)
+                    # Extract short safe status keyword only — never expose key material!
+                    code = "ERR"
+                    for tag in ("API_KEY_INVALID", "INVALID_ARGUMENT", "PERMISSION_DENIED", "RESOURCE_EXHAUSTED", "NOT_FOUND", "UNAUTHENTICATED"):
+                        if tag in msg:
+                            code = tag
                             break
-                elif r.status_code in (400, 401, 403):
-                    # Bad key or restricted key — don't hammer fallback models
-                    break
-            except Exception as exc:
-                gemini_status = f"err:{type(exc).__name__}"
-                continue
+                    gemini_status = f"sdk_err:{code}:{mname}"
+                    if code in ("API_KEY_INVALID", "UNAUTHENTICATED"):
+                        break
+        except Exception as exc:
+            gemini_status = f"sdk_init:{type(exc).__name__}"
+
+        # 2. REST fallback using x-goog-api-key header (not legacy ?key= query param)
+        if not reply_text:
+            for mname in models_to_try:
+                try:
+                    r = requests.post(
+                        f"https://generativelanguage.googleapis.com/v1beta/models/{mname}:generateContent",
+                        headers={"x-goog-api-key": clean_key, "Content-Type": "application/json"},
+                        json={"contents": [{"parts": [{"text": prompt}]}]},
+                        timeout=18,
+                    )
+                    reason = ""
+                    if r.status_code != 200:
+                        try:
+                            err_obj = (r.json() or {}).get("error") or {}
+                            reason = str(err_obj.get("status") or "")[:32]
+                        except Exception:
+                            reason = ""
+                    gemini_status = f"http_{r.status_code}:{reason or mname}"
+                    if r.status_code == 200:
+                        cands = r.json().get("candidates") or []
+                        if cands:
+                            reply_text = cands[0].get("content", {}).get("parts", [{}])[0].get("text", "").strip()
+                            if reply_text:
+                                engine = f"rag_gemini_{mname}"
+                                break
+                    elif r.status_code in (400, 401, 403):
+                        break
+                except Exception as exc:
+                    gemini_status = f"err:{type(exc).__name__}"
+                    continue
 
     if not reply_text:
         if snippets:
