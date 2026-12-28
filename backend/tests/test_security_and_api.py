@@ -301,6 +301,47 @@ def test_weather_429_falls_back_to_wttr_and_caches(monkeypatch):
     assert len(calls) == n_after_first
 
 
+def test_r2_s3_bucket_separation_and_strict_failure(monkeypatch):
+    captured = []
+
+    class FakeS3:
+        def put_object(self, **kwargs):
+            captured.append(kwargs)
+
+        def delete_object(self, **kwargs):
+            captured.append({"deleted": kwargs})
+
+        def head_object(self, **kwargs):
+            return {"ContentLength": 7, "ContentType": "application/pdf"}
+
+        def generate_presigned_url(self, op, Params=None, ExpiresIn=300):
+            return f"https://signed.example/{Params['Bucket']}/{Params['Key']}?exp={ExpiresIn}"
+
+    monkeypatch.setattr(storage_service, "STORAGE_BACKEND", "s3")
+    monkeypatch.setattr(storage_service, "S3_BUCKET", "kd-public")
+    monkeypatch.setattr(storage_service, "S3_PRIVATE_BUCKET", "kd-private")
+    monkeypatch.setattr(storage_service, "STORAGE_STRICT", True)
+    monkeypatch.setenv("S3_ACCESS_KEY_ID", "unit-test-id")
+    monkeypatch.setenv("S3_SECRET_ACCESS_KEY", "unit-test-key")
+    monkeypatch.setattr(storage_service, "_s3_client", lambda: FakeS3())
+
+    pub = storage_service.save_bytes("leaf_ok.jpg", b"\xff\xd8\xff\xe0", content_type="image/jpeg", private=False)
+    priv = storage_service.save_bytes("cert_ok.pdf", b"%PDF-14", content_type="application/pdf", private=True)
+    assert pub == "/uploads/leaf_ok.jpg"
+    assert priv == "/api/files/private/cert_ok.pdf"
+    assert captured[0]["Bucket"] == "kd-public" and captured[0]["Key"] == "leaf_ok.jpg"
+    assert captured[1]["Bucket"] == "kd-private" and captured[1]["Key"] == "private/cert_ok.pdf"
+    assert "kd-private" in storage_service.get_private_presigned_url("cert_ok.pdf")
+
+    class BrokenS3:
+        def put_object(self, **kwargs):
+            raise RuntimeError("R2 down")
+
+    monkeypatch.setattr(storage_service, "_s3_client", lambda: BrokenS3())
+    with pytest.raises(RuntimeError, match="Persistent storage upload failed"):
+        storage_service.save_bytes("fail.jpg", b"\xff\xd8\xff", content_type="image/jpeg", private=False)
+
+
 def test_all_three_onnx_model_artifacts_present():
     model_dir = config.PROJECT_ROOT / "model"
     assert (model_dir / "v3_effv2s_int8.onnx").is_file()

@@ -22,8 +22,28 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    def ksPath = System.getenv("KD_KEYSTORE_PATH")
+    def ksPass = System.getenv("KD_KEYSTORE_PASSWORD")
+    def keyAliasEnv = System.getenv("KD_KEY_ALIAS")
+    def keyPassEnv = System.getenv("KD_KEY_PASSWORD")
+    def hasReleaseKey = ksPath && ksPass && keyAliasEnv && keyPassEnv && file(ksPath).exists()
+
+    signingConfigs {
+        release {
+            if (hasReleaseKey) {
+                storeFile file(ksPath)
+                storePassword ksPass
+                keyAlias keyAliasEnv
+                keyPassword keyPassEnv
+            }
+        }
+    }
+
     buildTypes {
         release {
+            if (hasReleaseKey) {
+                signingConfig signingConfigs.release
+            }
             minifyEnabled true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }

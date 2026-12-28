@@ -1,0 +1,4 @@
+filename,task,label,crop_species,region_state,lighting,verified_by,lab_report_id,split,notes
+example_aphid_001.jpg,pests,aphids,tomato,Uttar Pradesh,morning_sun,KVK Entomologist,,field_test,Replace with real verified smartphone photo
+example_n_def_001.jpg,nutrients,nitrogen,wheat,Bihar,shade,Soil Lab,SHC-XXXX,field_test,Pair with Soil Health Card confirmation
+example_s_future_001.jpg,nutrients_future_only,sulfur,mustard,Rajasthan,noon,Soil Lab,SHC-YYYY,future_eval_only,DO NOT add to live model classes until trained
