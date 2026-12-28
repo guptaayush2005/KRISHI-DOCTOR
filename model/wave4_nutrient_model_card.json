@@ -1,0 +1,177 @@
+{
+  "evaluated_at": "2026-12-28T08:31:38.909350+00:00",
+  "architecture": "efficientnet_v2_s",
+  "commercial_only": true,
+  "num_classes": 8,
+  "classes": [
+    "boron",
+    "calcium",
+    "iron",
+    "magnesium",
+    "manganese",
+    "nitrogen",
+    "phosphorus",
+    "potassium"
+  ],
+  "temperature": 1.1223,
+  "val": {
+    "top1_accuracy_pct": 84.97,
+    "macro_precision_pct": 83.27,
+    "macro_recall_pct": 83.08,
+    "macro_f1_pct": 82.33,
+    "ece": 0.0729,
+    "num_images": 173,
+    "per_class": [
+      {
+        "class_key": "boron",
+        "support": 20,
+        "precision_pct": 76.9,
+        "recall_pct": 100.0,
+        "f1_pct": 87.0
+      },
+      {
+        "class_key": "calcium",
+        "support": 32,
+        "precision_pct": 92.6,
+        "recall_pct": 78.1,
+        "f1_pct": 84.7
+      },
+      {
+        "class_key": "iron",
+        "support": 12,
+        "precision_pct": 90.0,
+        "recall_pct": 75.0,
+        "f1_pct": 81.8
+      },
+      {
+        "class_key": "magnesium",
+        "support": 16,
+        "precision_pct": 73.3,
+        "recall_pct": 68.8,
+        "f1_pct": 71.0
+      },
+      {
+        "class_key": "manganese",
+        "support": 16,
+        "precision_pct": 81.2,
+        "recall_pct": 81.2,
+        "f1_pct": 81.2
+      },
+      {
+        "class_key": "nitrogen",
+        "support": 13,
+        "precision_pct": 63.2,
+        "recall_pct": 92.3,
+        "f1_pct": 75.0
+      },
+      {
+        "class_key": "phosphorus",
+        "support": 45,
+        "precision_pct": 95.6,
+        "recall_pct": 95.6,
+        "f1_pct": 95.6
+      },
+      {
+        "class_key": "potassium",
+        "support": 19,
+        "precision_pct": 93.3,
+        "recall_pct": 73.7,
+        "f1_pct": 82.4
+      }
+    ],
+    "confusion_matrix": [
+      [
+        20,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        5,
+        25,
+        0,
+        2,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        1,
+        9,
+        0,
+        2,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        1,
+        1,
+        11,
+        1,
+        2,
+        0,
+        0
+      ],
+      [
+        1,
+        0,
+        0,
+        0,
+        13,
+        1,
+        1,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        12,
+        1,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        43,
+        1
+      ],
+      [
+        0,
+        0,
+        0,
+        2,
+        0,
+        3,
+        0,
+        14
+      ]
+    ]
+  },
+  "test": null,
+  "field_test": null,
+  "promotion_gate": {
+    "passed": false,
+    "baseline_version": "v1.0-mobilenetv3-15c",
+    "delta_top1_vs_baseline": -8.81,
+    "delta_macro_f1_vs_baseline": -11.04,
+    "existing_class_regressions": [],
+    "reasons": [
+      "No independent real-world field_test split evaluated (required before production promotion)."
+    ]
+  }
+}

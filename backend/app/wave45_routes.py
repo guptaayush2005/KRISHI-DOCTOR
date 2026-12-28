@@ -15,6 +15,12 @@ from .config import GEMINI_API_KEY, GEMINI_MODEL, SUPPORTED_LANGUAGES, normalize
 from .database import get_db
 from .disease_kb import DISEASE_PROFILES, build_base_report, get_crop_name, get_disease_name, get_disclaimer
 from .ml_service import predict_leaf_image, save_optimized_image, validate_and_open_image
+from .nutrient_inference import (
+    NUTRIENT_VERSION_TAG,
+    get_nutrient_onnx_info,
+    is_nutrient_onnx_ready,
+    predict_nutrient_image,
+)
 from .models import (
     ChatMessage,
     CropCatalog,
@@ -79,13 +85,17 @@ def list_nutrient_catalog(
             continue
         items.append(_serialize_nutrient(r))
 
+    ninfo = get_nutrient_onnx_info()
     return {
         "counts": counts,
-        "model_ready": False,
+        "model_ready": bool(ninfo.get("ready")),
+        "model_info": ninfo,
         "disclaimer": (
-            "Visual leaf symptoms alone cannot confirm soil nutrient deficiencies with certainty. "
-            "Dedicated AI nutrient-deficiency image models are COMING SOON pending GPU training on CC BY 4.0 datasets. "
-            "Always confirm with a Soil Health Card / laboratory soil test before applying fertilizers."
+            "Wave 4 INT8 ONNX visual screening (CoLeaf v2 CC BY 4.0) covers 8 nutrients (N, P, K, Ca, Mg, Fe, B, Mn); "
+            "S, Zn, and Cu remain COMING SOON. Trained on coffee leaves — visual symptoms can overlap across crops, "
+            "so ALWAYS confirm with a Soil Health Card / laboratory soil test before applying fertilizers."
+            if ninfo.get("ready")
+            else "Visual leaf symptoms alone cannot confirm soil nutrient deficiencies. Always confirm with a Soil Health Card test."
         ),
         "nutrients": items,
     }
@@ -107,38 +117,76 @@ async def scan_nutrient_photo(
     saved_filename = save_optimized_image(img)
     pred = predict_leaf_image(img)
     guest_id = (x_guest_id or "").strip()[:120] or None
+    top_preds: list[dict] = []
+    n_key = None
+    conf = 0.0
+    ver_tag = NUTRIENT_VERSION_TAG if is_nutrient_onnx_ready() else "nutrient-pending"
 
     if pred["status"] == "not_plant":
         status_val = "not_plant"
         notes = "Wrong photo detected — image does not clearly show a plant leaf."
-    else:
+    elif not is_nutrient_onnx_ready():
         status_val = "model_pending"
+        ver_tag = "nutrient-pending"
         notes = (
-            "No trained nutrient-deficiency vision model is deployed yet (0/11 trained). "
-            "Visual yellowing can also be caused by disease, waterlogging, or root stress — "
-            "do NOT guess NPK doses from a photo alone. Please use the Soil Health Card tool or consult a KVK expert."
+            "No trained nutrient-deficiency vision model is loaded. "
+            "Please use the Soil Health Card tool or consult a KVK expert."
         )
+    elif pred["status"] == "healthy" and float(pred.get("confidence", 0.0)) >= 0.72:
+        status_val = "healthy"
+        conf = float(pred["confidence"])
+        notes = (
+            "Your leaf looks healthy with no major visible chlorosis/deficiency stress detected by the crop health guard. "
+            "Still test soil periodically using a Soil Health Card."
+        )
+    else:
+        npred = predict_nutrient_image(img)
+        status_val = npred["status"]
+        n_key = npred["predicted_nutrient_key"]
+        conf = float(npred["confidence"])
+        top_preds = npred.get("top_predictions", [])
+        ver_tag = npred.get("model_version_tag", NUTRIENT_VERSION_TAG)
+        if status_val == "detected_deficiency":
+            notes = (
+                "Preliminary visual screening (CoLeaf v2 CC BY 4.0, 82.66% INT8 on coffee leaves). "
+                "Yellowing/browning can also stem from disease or watering stress — ALWAYS confirm via a Soil Health Card test before fertilizing."
+            )
+        else:
+            notes = (
+                "Low confidence — symptom may be unclear, a disease, or an untrained nutrient (S, Zn, Cu). "
+                "Do NOT guess fertilizer doses from this photo; use a Soil Health Card test."
+            )
 
     ns = NutrientScan(
         user_id=user.id if user else None,
         guest_id=guest_id,
         image_filename=saved_filename,
         status=status_val,
-        predicted_nutrient_key=None,
-        confidence=0.0,
-        model_version_tag="nutrient-pending",
+        predicted_nutrient_key=n_key,
+        confidence=conf,
+        model_version_tag=ver_tag,
         notes=notes,
     )
     db.add(ns)
     db.commit()
     db.refresh(ns)
 
+    nut_info = None
+    if n_key:
+        row = db.query(NutrientCatalog).filter(NutrientCatalog.nutrient_key == n_key).first()
+        if row:
+            nut_info = _serialize_nutrient(row)
+
     return {
         "id": ns.id,
         "image_url": f"/uploads/{ns.image_filename}",
         "status": ns.status,
-        "predicted_nutrient_key": None,
-        "confidence_pct": 0.0,
+        "predicted_nutrient_key": ns.predicted_nutrient_key,
+        "nutrient": nut_info,
+        "top_predictions": top_preds,
+        "confidence": round(ns.confidence, 4),
+        "confidence_pct": round(ns.confidence * 100.0, 1),
+        "model_version_tag": ns.model_version_tag,
         "notes": ns.notes,
         "created_at": ns.created_at.isoformat() if ns.created_at else None,
     }

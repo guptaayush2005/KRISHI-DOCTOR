@@ -178,6 +178,24 @@ def ensure_wave45_seed(db: Session) -> dict:
                 verified_at="2026-12-26",
             ))
 
+    # Idempotent Wave 4 promotion: mark ONLY the 8 genuinely trained CoLeaf v2 CC BY 4.0 nutrients as trained!
+    from .config import PROJECT_ROOT
+    if (PROJECT_ROOT / "model" / "wave4_nutrients_int8.onnx").is_file():
+        w4_map = {
+            "boron": "Wave 4 ONNX (CoLeaf v2 brfgw46wzb CC BY 4.0) — 87.0% F1 (n=20)",
+            "calcium": "Wave 4 ONNX (CoLeaf v2 brfgw46wzb CC BY 4.0) — 84.7% F1 (n=32)",
+            "iron": "Wave 4 ONNX (CoLeaf v2 brfgw46wzb CC BY 4.0) — 81.8% F1 (n=12)",
+            "magnesium": "Wave 4 ONNX (CoLeaf v2 brfgw46wzb CC BY 4.0) — 71.0% F1 (n=16)",
+            "manganese": "Wave 4 ONNX (CoLeaf v2 brfgw46wzb CC BY 4.0) — 81.2% F1 (n=16)",
+            "nitrogen": "Wave 4 ONNX (CoLeaf v2 brfgw46wzb CC BY 4.0) — 75.0% F1 (n=13)",
+            "phosphorus": "Wave 4 ONNX (CoLeaf v2 brfgw46wzb CC BY 4.0) — 95.6% F1 (n=45)",
+            "potassium": "Wave 4 ONNX (CoLeaf v2 brfgw46wzb CC BY 4.0) — 82.4% F1 (n=19)",
+        }
+        for row in db.query(NutrientCatalog).filter(NutrientCatalog.nutrient_key.in_(list(w4_map.keys()))).all():
+            row.support_status = "trained"
+            row.reference_source = w4_map[row.nutrient_key]
+            row.verified_at = "2026-12-28"
+
     db.commit()
     return {
         "total_nutrients": db.query(NutrientCatalog).count(),

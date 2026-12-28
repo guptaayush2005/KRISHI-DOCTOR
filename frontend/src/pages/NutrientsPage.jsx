@@ -58,7 +58,9 @@ export default function NutrientsPage() {
       {/* HONEST SCANNER */}
       <div className="card" style={{ marginBottom: 20 }}>
         <h2 style={{ margin: '0 0 10px', fontSize: '1.06rem', color: 'var(--color-primary)' }}>
-          {hi ? 'पोषक तत्व फोटो प्री-चेक (मॉडल Status: COMING SOON)' : 'Leaf Pre-Check (Nutrient Vision Model: COMING SOON)'}
+          {data?.model_ready
+            ? (hi ? 'पोषक तत्व फोटो स्कैनर (8 LIVE • N, P, K, Ca, Mg, Fe, B, Mn | S, Zn, Cu: SOON)' : 'Nutrient Deficiency Pre-Scanner (8 LIVE • S, Zn, Cu: COMING SOON)')
+            : (hi ? 'पोषक तत्व फोटो प्री-चेक (मॉडल Status: COMING SOON)' : 'Leaf Pre-Check (Nutrient Vision Model: COMING SOON)')}
         </h2>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
           <input type="file" accept="image/jpeg,image/png,image/webp" className="input" style={{ flex: 1, minWidth: 200 }} onChange={(e) => setFile(e.target.files?.[0] || null)} />
@@ -70,9 +72,26 @@ export default function NutrientsPage() {
           </Link>
         </div>
         {scanRes && (
-          <div className={`alert ${scanRes.status === 'not_plant' ? 'alert-danger' : 'alert-warning'}`} style={{ marginTop: 12 }}>
+          <div className={`alert ${scanRes.status === 'not_plant' ? 'alert-danger' : (scanRes.status === 'detected_deficiency' || scanRes.status === 'healthy') ? 'alert-info' : 'alert-warning'}`} style={{ marginTop: 12 }}>
             {scanRes.status === 'not_plant' ? <ShieldAlert size={18} /> : <AlertTriangle size={18} />}
-            <span>{scanRes.notes}</span>
+            <div>
+              <strong>
+                {scanRes.status === 'not_plant'
+                  ? (hi ? 'गलत फोटो (Wrong Photo)' : 'Wrong Photo')
+                  : scanRes.status === 'healthy'
+                  ? (hi ? `स्वस्थ पत्ती (${scanRes.confidence_pct}%)` : `Healthy Leaf (${scanRes.confidence_pct}%)`)
+                  : scanRes.status === 'detected_deficiency'
+                  ? (hi ? `संभावित कमी: ${scanRes.nutrient?.name_hi || scanRes.predicted_nutrient_key} (${scanRes.confidence_pct}%)` : `Possible Deficiency: ${scanRes.nutrient?.name_en || scanRes.predicted_nutrient_key} (${scanRes.confidence_pct}%)`)
+                  : (hi ? `कम विश्वास (${scanRes.confidence_pct}%)` : `Low Confidence (${scanRes.confidence_pct}%)`)}
+              </strong>
+              <p style={{ margin: '4px 0 0', fontSize: '0.88rem' }}>{scanRes.notes}</p>
+              {scanRes.top_predictions?.length > 1 && (
+                <div style={{ marginTop: 6, fontSize: '0.82rem' }}>
+                  <strong>{hi ? 'अन्य संभावनाएँ:' : 'Top Candidates:'}</strong>{' '}
+                  {scanRes.top_predictions.map((c) => `${c.nutrient_key} (${c.confidence_pct}%)`).join(' • ')}
+                </div>
+              )}
+            </div>
           </div>
         )}
       </div>
@@ -114,7 +133,9 @@ export default function NutrientsPage() {
                   <small style={{ color: 'var(--color-text-muted)' }}>{hi ? n.name_en : n.name_hi} • {n.mobility}</small>
                 </div>
               </div>
-              <span className="badge badge-neutral" style={{ flexShrink: 0 }}>SOON</span>
+              <span className={`badge ${n.support_status === 'trained' ? 'badge-success' : 'badge-neutral'}`} style={{ flexShrink: 0 }}>
+                {n.support_status === 'trained' ? 'LIVE' : 'SOON'}
+              </span>
             </div>
             <p style={{ margin: 0, fontSize: '0.88rem', color: 'var(--color-text-secondary)' }}>
               {hi ? n.symptoms_hi : n.symptoms_en}
