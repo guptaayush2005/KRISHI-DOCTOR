@@ -315,28 +315,39 @@ def rag_farmer_assistant(
 
     reply_text = ""
     engine = "grounded_rag_kb"
+    gemini_status = None
 
     if GEMINI_API_KEY:
-        try:
-            prompt = (
-                f"You are KRISHI DOCTOR (NEXTAAPX), a responsible multilingual agricultural assistant. "
-                f"Respond strictly in {lang_name}. Use ONLY the verified agricultural context below when citing specifics. "
-                f"NEVER invent pesticide dosages or claim guaranteed diagnoses. Recommend consulting local KVK/experts before chemical sprays.\n\n"
-                f"VERIFIED CONTEXT:\n{context_block}\n\n"
-                f"FARMER QUESTION:\n{payload.message}"
-            )
-            r = requests.post(
-                f"https://generativelanguage.googleapis.com/v1beta/models/{GEMINI_MODEL}:generateContent?key={GEMINI_API_KEY}",
-                json={"contents": [{"parts": [{"text": prompt}]}]},
-                timeout=18,
-            )
-            if r.status_code == 200:
-                cands = r.json().get("candidates") or []
-                if cands:
-                    reply_text = cands[0].get("content", {}).get("parts", [{}])[0].get("text", "").strip()
-                    engine = f"rag_gemini_{GEMINI_MODEL}"
-        except Exception:
-            reply_text = ""
+        models_to_try = list(dict.fromkeys([GEMINI_MODEL, "gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash"]))
+        prompt = (
+            f"You are KRISHI DOCTOR (NEXTAAPX), a responsible multilingual agricultural assistant. "
+            f"Respond strictly in {lang_name}. Use ONLY the verified agricultural context below when citing specifics. "
+            f"NEVER invent pesticide dosages or claim guaranteed diagnoses. Recommend consulting local KVK/experts before chemical sprays.\n\n"
+            f"VERIFIED CONTEXT:\n{context_block}\n\n"
+            f"FARMER QUESTION:\n{payload.message}"
+        )
+        for mname in models_to_try:
+            try:
+                r = requests.post(
+                    f"https://generativelanguage.googleapis.com/v1beta/models/{mname}:generateContent",
+                    params={"key": GEMINI_API_KEY},
+                    json={"contents": [{"parts": [{"text": prompt}]}]},
+                    timeout=18,
+                )
+                gemini_status = f"http_{r.status_code}:{mname}"
+                if r.status_code == 200:
+                    cands = r.json().get("candidates") or []
+                    if cands:
+                        reply_text = cands[0].get("content", {}).get("parts", [{}])[0].get("text", "").strip()
+                        if reply_text:
+                            engine = f"rag_gemini_{mname}"
+                            break
+                elif r.status_code in (400, 401, 403):
+                    # Bad key or restricted key — don't hammer fallback models
+                    break
+            except Exception as exc:
+                gemini_status = f"err:{type(exc).__name__}"
+                continue
 
     if not reply_text:
         if snippets:
@@ -363,6 +374,7 @@ def rag_farmer_assistant(
         "reply": reply_text,
         "language": lang,
         "engine": engine,
+        "gemini_status": gemini_status,
         "sources": sources,
         "supported_languages_count": len(SUPPORTED_LANGUAGES),
     }
