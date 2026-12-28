@@ -483,6 +483,17 @@ export const api = {
   cropDiseases: (cropKey = '') =>
     request(`/api/catalog/diseases${cropKey ? `?crop_key=${encodeURIComponent(cropKey)}` : ''}`),
   modelTransparency: () => request('/api/transparency/models'),
+  cropRegistry: ({ diseaseStatus = '', category = '', priorityOnly = false, pilotOnly = false, search = '' } = {}) => {
+    const params = new URLSearchParams();
+    if (diseaseStatus) params.set('disease_status', diseaseStatus);
+    if (category) params.set('category', category);
+    if (priorityOnly) params.set('priority_only', 'true');
+    if (pilotOnly) params.set('pilot_only', 'true');
+    if (search) params.set('search', search);
+    const qs = params.toString();
+    return request(`/api/registry/crops${qs ? `?${qs}` : ''}`);
+  },
+  cropRegistryDetail: (cropKey) => request(`/api/registry/crops/${encodeURIComponent(cropKey)}`),
 
   // Wave 2 (Fruits/Veg) & Wave 3 (Pest Intelligence & Scanner)
   fruitsCatalog: () => request('/api/catalog/fruits'),

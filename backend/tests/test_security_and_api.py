@@ -342,6 +342,41 @@ def test_r2_s3_bucket_separation_and_strict_failure(monkeypatch):
         storage_service.save_bytes("fail.jpg", b"\xff\xd8\xff", content_type="image/jpeg", private=False)
 
 
+def test_crop_support_registry_distinguishes_four_capabilities():
+    from app.database import SessionLocal
+    from app.models import CropCatalog
+
+    with SessionLocal() as db:
+        if not db.query(CropCatalog).filter_by(crop_key="wheat").first():
+            db.add(CropCatalog(crop_key="wheat", name_en="Wheat", name_hi="गेहूँ", category="food_grain", support_status="coming_soon"))
+        if not db.query(CropCatalog).filter_by(crop_key="tomato").first():
+            db.add(CropCatalog(crop_key="tomato", name_en="Tomato", name_hi="टमाटर", category="vegetable", support_status="trained"))
+        db.commit()
+
+    r_sum = client.get("/api/registry/summary")
+    assert r_sum.status_code == 200
+    assert "Chandauli" in r_sum.json()["pilot_region"]
+
+    r_wheat = client.get("/api/registry/crops/wheat")
+    assert r_wheat.status_code == 200
+    w = r_wheat.json()
+    assert w["capabilities"]["advisory_status"] == "ADVISORY ONLY"
+    assert w["capabilities"]["disease_ai_status"] == "NOT YET SUPPORTED"
+    assert w["capabilities"]["pest_ai_status"] == "EXPERIMENTAL"
+    assert w["capabilities"]["nutrient_ai_status"] == "EXPERIMENTAL"
+    assert w["is_priority_12"] is True
+    assert w["is_chandauli_pilot_crop"] is True
+    assert "verified AI image diagnosis" in (w["unsupported_message_hi"] or "")
+
+    r_tom = client.get("/api/registry/crops/tomato")
+    assert r_tom.status_code == 200
+    t = r_tom.json()
+    assert t["capabilities"]["disease_ai_status"] == "PARTIALLY SUPPORTED"
+    assert t["disease_model"]["disease_classes_count"] == 9
+    assert t["disease_model"]["has_healthy_class"] is True
+    assert t["disease_model"]["field_test_accuracy_pct"] == 68.22
+
+
 def test_all_three_onnx_model_artifacts_present():
     model_dir = config.PROJECT_ROOT / "model"
     assert (model_dir / "v3_effv2s_int8.onnx").is_file()

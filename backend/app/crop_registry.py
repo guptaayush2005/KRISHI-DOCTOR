@@ -1,0 +1,255 @@
+"""Centralized Universal Crop Support Registry (Zero-migration extension over existing catalog & ONNX models).
+
+Enforces the core honesty principle:
+  Every crop exposes FOUR SEPARATE capability statuses:
+    1. advisory_status      (Crop knowledge & RAG Q&A)
+    2. disease_ai_status    (Image-based disease detection — v3_effv2s_int8.onnx)
+    3. pest_ai_status       (Image-based insect pest detection — wave3_pests_int8.onnx)
+    4. nutrient_ai_status   (Visual nutrient screening — wave4_nutrients_int8.onnx, coffee-leaf trained!)
+
+Allowed statuses:
+  FULLY SUPPORTED | PARTIALLY SUPPORTED | ADVISORY ONLY | EXPERIMENTAL | NOT YET SUPPORTED
+"""
+
+from __future__ import annotations
+
+import json
+from typing import Any, Optional
+
+from sqlalchemy.orm import Session
+
+from .config import PROJECT_ROOT
+from .models import CropCatalog, CropDiseaseMap, DiseaseCatalog
+
+UNSUPPORTED_CROP_MESSAGE_HI = (
+    "इस फसल के लिए अभी verified AI image diagnosis उपलब्ध नहीं है। "
+    "आप इस फसल से संबंधित सवाल पूछ सकते हैं या कृषि विशेषज्ञ से सलाह ले सकते हैं।"
+)
+UNSUPPORTED_CROP_MESSAGE_EN = (
+    "Verified AI image diagnosis is not yet available for this crop. "
+    "You can ask questions about this crop in AI Assistant or consult a verified agricultural expert."
+)
+
+# Priority expansion roadmap (12 key Indian crops)
+PRIORITY_12_CROPS = {
+    "wheat", "rice", "maize", "tomato", "potato", "mustard",
+    "sugarcane", "cotton", "chilli", "onion", "soybean", "chickpea",
+}
+
+# Initial practical pilot focus (Uttar Pradesh — Chandauli & nearby Purvanchal districts)
+CHANDAULI_PILOT_CROPS = {
+    "rice", "wheat", "maize", "potato", "tomato", "mustard",
+    "chickpea", "pigeon_pea", "lentil", "onion", "garlic", "brinjal", "chilli", "pea", "sugarcane",
+}
+
+# Direct mapping between catalog crop_key and live v3_class_names.json prefix
+CATALOG_TO_MODEL_PREFIX = {
+    "apple": "Apple",
+    "banana": "Banana",
+    "bell_pepper": "Pepper__bell",
+    "blueberry": "Blueberry",
+    "cherry": "Cherry",
+    "orange": "Citrus",
+    "lemon": "Citrus",
+    "maize": "Corn",
+    "grape": "Grape",
+    "guava": "Guava",
+    "mango": "Mango",
+    "papaya": "Papaya",
+    "peach": "Peach",
+    "potato": "Potato",
+    "pumpkin": "Squash",
+    "raspberry": "Raspberry",
+    "rice": "Rice",
+    "soybean": "Soybean",
+    "strawberry": "Strawberry",
+    "tomato": "Tomato",
+}
+
+VERIFICATION_DATE = "2026-12-28"
+
+
+def _load_json(rel_path: str, default: Any):
+    fp = PROJECT_ROOT / rel_path
+    if not fp.is_file():
+        return default
+    try:
+        return json.loads(fp.read_text(encoding="utf-8"))
+    except Exception:
+        return default
+
+
+def _model_classes_by_prefix() -> dict[str, dict[str, Any]]:
+    classes: list[str] = _load_json("model/v3_class_names.json", [])
+    grouped: dict[str, dict[str, Any]] = {}
+    for cls in classes:
+        prefix = cls.split("___", 1)[0] if "___" in cls else cls.split("_", 1)[0]
+        rec = grouped.setdefault(prefix, {"all": [], "diseases": [], "has_healthy": False})
+        rec["all"].append(cls)
+        if "healthy" in cls.lower():
+            rec["has_healthy"] = True
+        else:
+            rec["diseases"].append(cls)
+    return grouped
+
+
+def build_crop_registry_entry(
+    crop: CropCatalog,
+    prefix_map: dict[str, dict[str, Any]],
+    pest_classes: list[str],
+    nutrient_classes: list[str],
+    planned_disease_count: int = 0,
+) -> dict[str, Any]:
+    key = crop.crop_key.lower()
+    prefix = CATALOG_TO_MODEL_PREFIX.get(key)
+    model_info = prefix_map.get(prefix) if prefix else None
+
+    disease_classes = model_info["diseases"] if model_info else []
+    all_model_classes = model_info["all"] if model_info else []
+    has_healthy = bool(model_info["has_healthy"]) if model_info else False
+
+    if len(disease_classes) > 0:
+        disease_ai_status = "PARTIALLY SUPPORTED"
+        disease_note = (
+            f"v3.0 ONNX covers {len(disease_classes)} disease class(es)"
+            + (" + healthy leaf." if has_healthy else " (no healthy-leaf class yet).")
+            + " Lab val=99.01%, PlantDoc field_test=68.22% (n=236)."
+        )
+        disease_model_version = "v3.0-effv2s-int8-50c"
+        disease_model_file = "model/v3_effv2s_int8.onnx"
+    elif has_healthy:
+        disease_ai_status = "EXPERIMENTAL"
+        disease_note = "Healthy-leaf class only in v3.0 ONNX — disease diagnosis is NOT yet trained for this crop."
+        disease_model_version = "v3.0-effv2s-int8-50c"
+        disease_model_file = "model/v3_effv2s_int8.onnx"
+    else:
+        disease_ai_status = "NOT YET SUPPORTED"
+        disease_note = UNSUPPORTED_CROP_MESSAGE_EN
+        disease_model_version = None
+        disease_model_file = None
+
+    return {
+        "crop_key": crop.crop_key,
+        "name_en": crop.name_en,
+        "name_hi": crop.name_hi,
+        "scientific_name": crop.scientific_name,
+        "category": crop.category,
+        "region_tags": crop.region_tags,
+        "is_priority_12": key in PRIORITY_12_CROPS,
+        "is_chandauli_pilot_crop": key in CHANDAULI_PILOT_CROPS,
+        "capabilities": {
+            "advisory_status": "ADVISORY ONLY",
+            "disease_ai_status": disease_ai_status,
+            "pest_ai_status": "EXPERIMENTAL",
+            "nutrient_ai_status": "EXPERIMENTAL",
+        },
+        "disease_model": {
+            "supported_classes": all_model_classes,
+            "disease_classes_count": len(disease_classes),
+            "has_healthy_class": has_healthy,
+            "planned_diseases_count": planned_disease_count,
+            "model_version": disease_model_version,
+            "model_file": disease_model_file,
+            "val_accuracy_pct": 99.01 if disease_model_version else None,
+            "field_test_accuracy_pct": 68.22 if disease_model_version else None,
+            "note": disease_note,
+        },
+        "pest_model": {
+            "supported_classes_count": len(pest_classes),
+            "model_version": "wave3-pests-effv2s-int8-7c",
+            "val_accuracy_pct": 94.9,
+            "field_test_accuracy_pct": None,
+            "note": "Generic cross-crop macro insect classifier (7 pests); external field_test pending.",
+        },
+        "nutrient_model": {
+            "supported_classes_count": len(nutrient_classes),
+            "model_version": "wave4-nutrients-effv2s-int8-8c",
+            "val_accuracy_pct": 84.97,
+            "field_test_accuracy_pct": None,
+            "note": "Preliminary visual screening only (CoLeaf coffee-leaf trained); NOT a Soil Health Card lab test. S/Zn/Cu not yet supported.",
+        },
+        "unsupported_message_hi": UNSUPPORTED_CROP_MESSAGE_HI if disease_ai_status != "PARTIALLY SUPPORTED" else None,
+        "unsupported_message_en": UNSUPPORTED_CROP_MESSAGE_EN if disease_ai_status != "PARTIALLY SUPPORTED" else None,
+        "reference_source": crop.reference_source,
+        "last_verified_date": VERIFICATION_DATE,
+    }
+
+
+def list_crop_registry(
+    db: Session,
+    disease_status: Optional[str] = None,
+    category: Optional[str] = None,
+    priority_only: bool = False,
+    pilot_only: bool = False,
+    search: Optional[str] = None,
+) -> dict[str, Any]:
+    crops = db.query(CropCatalog).order_by(CropCatalog.name_en.asc()).all()
+    prefix_map = _model_classes_by_prefix()
+    pest_classes = _load_json("model/wave3_pest_classes.json", [])
+    nutrient_classes = _load_json("model/wave4_nutrient_classes.json", [])
+
+    planned_counts: dict[int, int] = {}
+    for lnk in db.query(CropDiseaseMap).all():
+        if lnk.support_status != "trained":
+            planned_counts[lnk.crop_id] = planned_counts.get(lnk.crop_id, 0) + 1
+
+    entries = [
+        build_crop_registry_entry(c, prefix_map, pest_classes, nutrient_classes, planned_counts.get(c.id, 0))
+        for c in crops
+    ]
+
+    summary = {
+        "total_catalog_crops": len(entries),
+        "advisory_available": len(entries),
+        "disease_ai_partially_supported": sum(1 for e in entries if e["capabilities"]["disease_ai_status"] == "PARTIALLY SUPPORTED"),
+        "disease_ai_healthy_only_experimental": sum(1 for e in entries if e["capabilities"]["disease_ai_status"] == "EXPERIMENTAL"),
+        "disease_ai_not_yet_supported": sum(1 for e in entries if e["capabilities"]["disease_ai_status"] == "NOT YET SUPPORTED"),
+        "priority_12_count": sum(1 for e in entries if e["is_priority_12"]),
+        "chandauli_pilot_count": sum(1 for e in entries if e["is_chandauli_pilot_crop"]),
+        "pilot_region": "Chandauli & nearby Purvanchal districts, Uttar Pradesh",
+        "pest_model_status": "EXPERIMENTAL (7 classes, field_test pending)",
+        "nutrient_model_status": "EXPERIMENTAL (8 classes, CoLeaf coffee-leaf trained, field_test pending)",
+        "last_verified_date": VERIFICATION_DATE,
+    }
+
+    needle = (search or "").strip().lower()
+    filtered = []
+    for e in entries:
+        if disease_status and e["capabilities"]["disease_ai_status"] != disease_status.upper():
+            continue
+        if category and e["category"] != category:
+            continue
+        if priority_only and not e["is_priority_12"]:
+            continue
+        if pilot_only and not e["is_chandauli_pilot_crop"]:
+            continue
+        if needle and not (needle in e["name_en"].lower() or needle in e["name_hi"].lower() or needle in e["crop_key"].lower()):
+            continue
+        filtered.append(e)
+
+    rank = {"PARTIALLY SUPPORTED": 0, "EXPERIMENTAL": 1, "NOT YET SUPPORTED": 2}
+    filtered.sort(key=lambda e: (rank.get(e["capabilities"]["disease_ai_status"], 9), e["name_en"].lower()))
+
+    return {"summary": summary, "count": len(filtered), "crops": filtered}
+
+
+def get_crop_registry_detail(db: Session, crop_key: str) -> Optional[dict[str, Any]]:
+    crop = db.query(CropCatalog).filter(CropCatalog.crop_key == crop_key.strip().lower()).first()
+    if not crop:
+        return None
+    prefix_map = _model_classes_by_prefix()
+    pest_classes = _load_json("model/wave3_pest_classes.json", [])
+    nutrient_classes = _load_json("model/wave4_nutrient_classes.json", [])
+    planned = db.query(CropDiseaseMap).filter(CropDiseaseMap.crop_id == crop.id, CropDiseaseMap.support_status != "trained").count()
+    entry = build_crop_registry_entry(crop, prefix_map, pest_classes, nutrient_classes, planned)
+    dis_rows = (
+        db.query(DiseaseCatalog)
+        .join(CropDiseaseMap, CropDiseaseMap.disease_id == DiseaseCatalog.id)
+        .filter(CropDiseaseMap.crop_id == crop.id)
+        .all()
+    )
+    entry["catalog_diseases"] = [
+        {"disease_key": d.disease_key, "name_en": d.name_en, "name_hi": d.name_hi, "pathogen_type": d.pathogen_type}
+        for d in dis_rows
+    ]
+    return entry

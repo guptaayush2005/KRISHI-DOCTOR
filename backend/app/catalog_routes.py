@@ -17,6 +17,7 @@ from .models import (
     ModelVersion,
     User,
 )
+from .crop_registry import get_crop_registry_detail, list_crop_registry
 from .storage_service import get_storage_status
 
 router = APIRouter()
@@ -254,3 +255,35 @@ def admin_list_datasets(
         "model_versions": [{"tag": m.version_tag, "architecture": m.architecture, "is_active": m.is_active, "val_accuracy": m.val_accuracy} for m in models],
         "storage": get_storage_status(),
     }
+
+
+@router.get("/api/registry/summary")
+def registry_summary(db: Session = Depends(get_db)):
+    return list_crop_registry(db)["summary"]
+
+
+@router.get("/api/registry/crops")
+def registry_list_crops(
+    disease_status: Optional[str] = Query(None),
+    category: Optional[str] = Query(None),
+    priority_only: bool = Query(False),
+    pilot_only: bool = Query(False),
+    search: Optional[str] = Query(None),
+    db: Session = Depends(get_db),
+):
+    return list_crop_registry(
+        db,
+        disease_status=disease_status,
+        category=category,
+        priority_only=priority_only,
+        pilot_only=pilot_only,
+        search=search,
+    )
+
+
+@router.get("/api/registry/crops/{crop_key}")
+def registry_crop_detail(crop_key: str, db: Session = Depends(get_db)):
+    detail = get_crop_registry_detail(db, crop_key)
+    if not detail:
+        raise HTTPException(status_code=404, detail="Crop not found in Crop Support Registry.")
+    return detail

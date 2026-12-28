@@ -13,6 +13,7 @@ export default function GlobalCropsPage() {
   const [status, setStatus] = useState('');
   const [search, setSearch] = useState('');
   const [selectedCrop, setSelectedCrop] = useState(null);
+  const [registryDetail, setRegistryDetail] = useState(null);
   const [diseases, setDiseases] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -36,10 +37,15 @@ export default function GlobalCropsPage() {
 
   const handleOpenCrop = async (crop) => {
     setSelectedCrop(crop);
+    setRegistryDetail(null);
     setDiseases([]);
     try {
-      const res = await api.cropDiseases(crop.crop_key);
+      const [res, reg] = await Promise.all([
+        api.cropDiseases(crop.crop_key).catch(() => ({ diseases: [] })),
+        api.cropRegistryDetail(crop.crop_key).catch(() => null),
+      ]);
       setDiseases(res.diseases || []);
+      setRegistryDetail(reg);
     } catch {
       setDiseases([]);
     }
@@ -137,14 +143,35 @@ export default function GlobalCropsPage() {
             </div>
           </div>
 
-          {selectedCrop.support_status === 'trained' ? (
+          {registryDetail?.capabilities && (
+            <div className="grid-4" style={{ gap: 8, marginBottom: 12 }}>
+              <div style={{ padding: '8px 10px', borderRadius: 10, background: 'var(--color-primary-soft)', fontSize: '0.76rem' }}>
+                <div style={{ color: 'var(--color-text-muted)' }}>{hi ? 'सलाह / RAG' : 'Advisory'}</div>
+                <strong style={{ color: 'var(--color-primary)' }}>{registryDetail.capabilities.advisory_status}</strong>
+              </div>
+              <div style={{ padding: '8px 10px', borderRadius: 10, background: registryDetail.capabilities.disease_ai_status === 'PARTIALLY SUPPORTED' ? '#dcfce7' : '#fef9c3', fontSize: '0.76rem' }}>
+                <div style={{ color: 'var(--color-text-muted)' }}>{hi ? 'रोग AI फोटो' : 'Disease AI'}</div>
+                <strong>{registryDetail.capabilities.disease_ai_status}</strong>
+              </div>
+              <div style={{ padding: '8px 10px', borderRadius: 10, background: '#fef9c3', fontSize: '0.76rem' }}>
+                <div style={{ color: 'var(--color-text-muted)' }}>{hi ? 'कीट AI फोटो' : 'Pest AI'}</div>
+                <strong>{registryDetail.capabilities.pest_ai_status}</strong>
+              </div>
+              <div style={{ padding: '8px 10px', borderRadius: 10, background: '#fef9c3', fontSize: '0.76rem' }}>
+                <div style={{ color: 'var(--color-text-muted)' }}>{hi ? 'पोषक तत्व AI' : 'Nutrient AI'}</div>
+                <strong>{registryDetail.capabilities.nutrient_ai_status}</strong>
+              </div>
+            </div>
+          )}
+
+          {selectedCrop.support_status === 'trained' && registryDetail?.capabilities?.disease_ai_status === 'PARTIALLY SUPPORTED' ? (
             <div className="alert alert-info" style={{ marginBottom: 12 }}>
               <CheckCircle2 size={18} style={{ flexShrink: 0 }} />
               <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 10, width: '100%' }}>
                 <span>
                   {hi
-                    ? `इस फसल के लिए ${selectedCrop.trained_classes_count} प्रशिक्षित रोग वर्ग उपलब्ध हैं।`
-                    : `${selectedCrop.trained_classes_count} trained classes are live for this crop.`}
+                    ? `इस फसल के लिए ${registryDetail.disease_model.disease_classes_count} रोग वर्ग${registryDetail.disease_model.has_healthy_class ? ' + स्वस्थ पत्ती' : ''} लाइव हैं (Lab: 99.01%, Field PlantDoc: 68.22%)।`
+                    : `${registryDetail.disease_model.disease_classes_count} disease class(es)${registryDetail.disease_model.has_healthy_class ? ' + healthy leaf' : ''} live (Lab val: 99.01%, Field PlantDoc: 68.22%).`}
                 </span>
                 <Link to="/scan" className="btn btn-primary btn-sm">
                   <Camera size={14} /> <span>{hi ? 'अभी स्कैन करें' : 'Scan Leaf Now'}</span>
@@ -154,11 +181,21 @@ export default function GlobalCropsPage() {
           ) : (
             <div className="alert alert-warning" style={{ marginBottom: 12 }}>
               <AlertCircle size={18} style={{ flexShrink: 0 }} />
-              <span>
-                {hi
-                  ? 'इस फसल के लिए अभी AI मॉडल प्रशिक्षित नहीं है। कृपया गलत पहचान के लिए इसे स्कैन न करें — विशेषज्ञ सलाह या मौसम मार्गदर्शन का उपयोग करें।'
-                  : 'AI disease detection is NOT yet trained for this crop. Do not treat scans of this crop as reliable diagnoses.'}
-              </span>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8, width: '100%' }}>
+                <span>
+                  {registryDetail?.unsupported_message_hi && hi
+                    ? registryDetail.unsupported_message_hi
+                    : 'इस फसल के लिए अभी verified AI image diagnosis उपलब्ध नहीं है। आप इस फसल से संबंधित सवाल पूछ सकते हैं या कृषि विशेषज्ञ से सलाह ले सकते हैं।'}
+                </span>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                  <Link to="/assistant" state={{ prompt: hi ? `${selectedCrop.name_hi} फसल की देखभाल और संभावित रोगों के बारे में बताएं` : `Tell me about ${selectedCrop.name_en} crop management and common diseases` }} className="btn btn-primary btn-sm">
+                    {hi ? 'AI डॉक्टर से पूछें' : 'Ask AI Assistant'}
+                  </Link>
+                  <Link to="/live-experts" className="btn btn-outline btn-sm">
+                    {hi ? 'कृषि विशेषज्ञ से सलाह लें' : 'Consult Verified Expert'}
+                  </Link>
+                </div>
+              </div>
             </div>
           )}
 
