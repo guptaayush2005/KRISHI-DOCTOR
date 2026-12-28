@@ -14,12 +14,16 @@ from .auth import get_optional_user
 from .config import GEMINI_API_KEY, GEMINI_MODEL, SUPPORTED_LANGUAGES, normalize_lang
 from .database import get_db
 from .disease_kb import DISEASE_PROFILES, build_base_report, get_crop_name, get_disease_name, get_disclaimer
-from .ml_service import analyze_image_quality_and_foliage, save_optimized_image, validate_and_open_image
+from .ml_service import analyze_image_quality_and_foliage, get_model_status, predict_leaf_image, save_optimized_image, validate_and_open_image
 from .nutrient_inference import (
     NUTRIENT_VERSION_TAG,
     get_nutrient_onnx_info,
     is_nutrient_onnx_ready,
     predict_nutrient_image,
+)
+from .pest_inference import (
+    is_pest_onnx_ready,
+    predict_pest_image,
 )
 from .models import (
     ChatMessage,
@@ -238,17 +242,26 @@ def _retrieve_verified_context(query: str, db: Session) -> tuple[list[dict], lis
     sources: list[dict] = []
     snippets: list[str] = []
 
-    # 1. Disease KB matches
+    # 1. Disease KB matches across ALL 50 v3.0 classes / 19 crops (fixes summary/name lookup!)
     for key, prof in DISEASE_PROFILES.items():
-        hay = (key + " " + prof.get("crop_key", "") + " " + str(prof.get("en", {}).get("name", "")) + " " + str(prof.get("hi", {}).get("name", ""))).lower()
-        if any(tok in hay for tok in tokens) and len(sources) < 3:
-            en_name = prof.get("en", {}).get("name", key)
+        if prof.get("is_healthy"):
+            continue
+        crop_key = prof.get("crop_key", "")
+        en_name = get_disease_name(key, "en")
+        hi_name = get_disease_name(key, "hi")
+        en_crop = get_crop_name(crop_key, "en")
+        hi_crop = get_crop_name(crop_key, "hi")
+        hay = f"{key} {crop_key} {en_crop} {hi_crop} {en_name} {hi_name}".lower()
+        if any(tok in hay for tok in tokens) and len(sources) < 4:
+            sum_en = (prof.get("summary") or {}).get("en", "")
+            sum_hi = (prof.get("summary") or {}).get("hi", "")
+            prev_en = "; ".join(((prof.get("prevention") or {}).get("en") or [])[:2])
             sources.append({
                 "type": "disease_kb",
-                "title": en_name,
-                "reference": "KRISHI DOCTOR Verified Disease KB (PlantVillage / ICAR / Extension)",
+                "title": f"{en_crop}: {en_name} ({hi_name})",
+                "reference": "KRISHI DOCTOR Verified Disease KB (PlantVillage CC0 / PlantDoc & Mendeley CC BY 4.0 / ICAR)",
             })
-            snippets.append(f"[Disease: {en_name}] {prof.get('en', {}).get('summary', '')}")
+            snippets.append(f"[Disease: {en_crop} — {en_name} / {hi_name}] {sum_en} ({sum_hi}) Prevention: {prev_en}")
 
     # 2. Pest Catalog matches
     for p in db.query(PestCatalog).all():
@@ -374,12 +387,13 @@ async def unified_ai_scan(
 
     pred = predict_leaf_image(img)
     active_mv = db.query(ModelVersion).filter(ModelVersion.is_active.is_(True)).first()
+    disease_ver = active_mv.version_tag if active_mv else get_model_status().get("model_version", "v3.0-effv2s-int8-50c")
     status_val = pred["status"]
 
     if status_val == "not_plant":
         return {
             "status": "not_plant",
-            "model_version": active_mv.version_tag if active_mv else "v1.0-mobilenetv3-15c",
+            "model_version": disease_ver,
             "quality_flags": pred["quality_flags"],
             "crop": None,
             "disease": None,
@@ -391,11 +405,80 @@ async def unified_ai_scan(
     pred_key = pred["prediction_key"]
     crop_key = pred.get("detected_crop_key")
     report = build_base_report(pred_key, use_lang) if status_val in {"healthy", "diseased"} and pred_key in DISEASE_PROFILES else None
-    is_spider_mite = pred_key == "Tomato_Spider_mites_Two_spotted_spider_mite" and status_val == "diseased"
+
+    # 2. Live Wave 3 Pest Classifier (7 CC BY 4.0 insect species)
+    if is_pest_onnx_ready():
+        pest_pred = predict_pest_image(img)
+        p_key = pest_pred.get("predicted_pest_key")
+        p_row = db.query(PestCatalog).filter(PestCatalog.pest_key == p_key).first() if p_key else None
+        p_label = ((p_row.name_hi if use_lang != "en" else p_row.name_en) if p_row else p_key)
+        pest_block = {
+            "status": pest_pred["status"],
+            "model_version": pest_pred.get("model_version_tag"),
+            "detected": p_label if pest_pred["status"] == "detected_pest" else None,
+            "confidence_pct": round(float(pest_pred.get("confidence", 0.0)) * 100.0, 1),
+            "top_predictions": pest_pred.get("top_predictions", []),
+            "note": (
+                f"Wave 3 INT8 ONNX classifier ({p_label}, {round(float(pest_pred.get('confidence', 0.0)) * 100.0, 1)}%). Confirm insect visually before spraying."
+                if pest_pred["status"] == "detected_pest"
+                else "Low confidence for the 7 trained insect species (best used on insect close-ups)."
+            ),
+        }
+    else:
+        is_spider_mite = pred_key == "Tomato_Spider_mites_Two_spotted_spider_mite" and status_val == "diseased"
+        pest_block = {
+            "status": "detected_damage" if is_spider_mite else "model_pending",
+            "detected": "Two-Spotted Spider Mite (Tomato leaf damage)" if is_spider_mite else None,
+            "confidence_pct": pred["confidence_pct"] if is_spider_mite else 0.0,
+            "note": "Multi-pest classifier not loaded.",
+        }
+
+    # 3. Live Wave 4 Nutrient Classifier (8 CoLeaf CC BY 4.0 nutrients; S/Zn/Cu COMING SOON)
+    if status_val == "healthy" and pred["confidence_pct"] >= 72.0:
+        nutrient_block = {
+            "status": "healthy",
+            "model_version": NUTRIENT_VERSION_TAG if is_nutrient_onnx_ready() else None,
+            "detected": None,
+            "confidence_pct": pred["confidence_pct"],
+            "note": (
+                "Leaf looks healthy with no major visible deficiency chlorosis. "
+                "Use a Soil Health Card periodically to track NPK & micronutrients."
+            ),
+        }
+    elif is_nutrient_onnx_ready():
+        npred = predict_nutrient_image(img)
+        n_key = npred.get("predicted_nutrient_key")
+        n_row = db.query(NutrientCatalog).filter(NutrientCatalog.nutrient_key == n_key).first() if n_key else None
+        n_label = ((n_row.name_hi if use_lang != "en" else n_row.name_en) if n_row else n_key)
+        nutrient_block = {
+            "status": npred["status"],
+            "model_version": npred.get("model_version_tag"),
+            "detected": n_label if npred["status"] == "detected_deficiency" else None,
+            "confidence_pct": round(float(npred.get("confidence", 0.0)) * 100.0, 1),
+            "top_predictions": npred.get("top_predictions", []),
+            "note": (
+                f"Preliminary CoLeaf visual screening: {n_label} ({round(float(npred.get('confidence', 0.0)) * 100.0, 1)}%). "
+                "ALWAYS confirm via Soil Health Card before fertilizing. (S, Zn, Cu: COMING SOON.)"
+                if npred["status"] == "detected_deficiency"
+                else "Low confidence for the 8 trained nutrients (N, P, K, Ca, Mg, Fe, B, Mn). Use a Soil Health Card."
+            ),
+        }
+    else:
+        nutrient_block = {
+            "status": "model_pending",
+            "detected": None,
+            "confidence_pct": 0.0,
+            "note": "Nutrient-deficiency model not loaded.",
+        }
 
     return {
         "status": status_val,
-        "model_version": active_mv.version_tag if active_mv else "v1.0-mobilenetv3-15c",
+        "model_version": disease_ver,
+        "models_active": {
+            "disease": disease_ver,
+            "pest": pest_block.get("model_version"),
+            "nutrient": nutrient_block.get("model_version"),
+        },
         "quality_flags": pred["quality_flags"],
         "crop": {
             "crop_key": crop_key,
@@ -410,19 +493,7 @@ async def unified_ai_scan(
             "summary": report.get("summary") if report else None,
             "prevention": report.get("prevention", []) if report else [],
         },
-        "pest": {
-            "status": "detected_damage" if is_spider_mite else "model_pending",
-            "detected": "Two-Spotted Spider Mite (Tomato leaf damage)" if is_spider_mite else None,
-            "note": (
-                "Matched trained v1.0 Tomato Spider Mite damage class."
-                if is_spider_mite
-                else "Dedicated multi-pest/YOLO model is COMING SOON (only Tomato Spider Mite damage is currently TRAINED)."
-            ),
-        },
-        "nutrient": {
-            "status": "model_pending",
-            "detected": None,
-            "note": "Nutrient-deficiency vision model is COMING SOON (0/11 trained). Use a Soil Health Card test to confirm NPK or micronutrients.",
-        },
+        "pest": pest_block,
+        "nutrient": nutrient_block,
         "disclaimer": get_disclaimer(use_lang),
     }

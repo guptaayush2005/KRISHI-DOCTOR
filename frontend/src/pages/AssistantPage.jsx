@@ -19,6 +19,9 @@ const LANG_LOCALE_MAP = {
   kn: 'kn-IN',
   ml: 'ml-IN',
   or: 'or-IN',
+  es: 'es-ES',
+  fr: 'fr-FR',
+  ar: 'ar-SA',
 };
 
 function getSessionId() {

@@ -84,29 +84,33 @@ export default function UnifiedScannerPage() {
             <div className="grid-2">
               <div className="card">
                 <h2 style={{ margin: '0 0 8px', fontSize: '1.02rem', color: 'var(--color-primary)', display: 'flex', alignItems: 'center', gap: 6 }}>
-                  <Leaf size={17} /> {hi ? 'फसल व रोग (Live v1.0)' : 'Crop & Disease (Live v1.0)'}
+                  <Leaf size={17} /> {hi ? 'फसल व रोग (v3.0 • 50 classes)' : 'Crop & Disease (v3.0 • 50 classes)'}
                 </h2>
                 <div style={{ fontSize: '0.92rem' }}>
                   <div><strong>{hi ? 'फसल:' : 'Crop:'}</strong> {res.crop?.crop_name || '—'} ({res.crop?.confidence_pct || 0}%)</div>
                   <div><strong>{hi ? 'रोग:' : 'Disease:'}</strong> {res.disease?.disease_name || res.status} ({res.disease?.confidence_pct || 0}%)</div>
-                  <div style={{ marginTop: 6 }}><span className="badge badge-neutral">{res.model_version}</span></div>
+                  <div style={{ marginTop: 6 }}><span className="badge badge-success">{res.model_version}</span></div>
                 </div>
               </div>
 
               <div className="card">
                 <h2 style={{ margin: '0 0 8px', fontSize: '1.02rem', color: 'var(--color-primary)', display: 'flex', alignItems: 'center', gap: 6 }}>
-                  <Bug size={17} /> {hi ? 'कीट जांच (Wave 3)' : 'Pest Status (Wave 3)'}
+                  <Bug size={17} /> {hi ? 'कीट जांच (Wave 3 • 7 pests)' : 'Pest Screening (Wave 3 • 7 pests)'}
                 </h2>
                 <p style={{ margin: 0, fontSize: '0.88rem', color: 'var(--color-text-secondary)' }}>
                   <strong>{res.pest?.detected || res.pest?.status}:</strong> {res.pest?.note}
                 </p>
+                {res.pest?.model_version && <div style={{ marginTop: 6 }}><span className="badge badge-neutral">{res.pest.model_version}</span></div>}
               </div>
 
               <div className="card">
                 <h2 style={{ margin: '0 0 8px', fontSize: '1.02rem', color: 'var(--color-primary)', display: 'flex', alignItems: 'center', gap: 6 }}>
-                  <FlaskConical size={17} /> {hi ? 'पोषक तत्व (Wave 4)' : 'Nutrient Status (Wave 4)'}
+                  <FlaskConical size={17} /> {hi ? 'पोषक तत्व (Wave 4 • 8 nutrients)' : 'Nutrient Screening (Wave 4 • 8 nutrients)'}
                 </h2>
-                <p style={{ margin: 0, fontSize: '0.88rem', color: 'var(--color-text-secondary)' }}>{res.nutrient?.note}</p>
+                <p style={{ margin: 0, fontSize: '0.88rem', color: 'var(--color-text-secondary)' }}>
+                  <strong>{res.nutrient?.detected || res.nutrient?.status}:</strong> {res.nutrient?.note}
+                </p>
+                {res.nutrient?.model_version && <div style={{ marginTop: 6 }}><span className="badge badge-neutral">{res.nutrient.model_version}</span></div>}
               </div>
 
               <div className="card">
