@@ -14,7 +14,7 @@ from .auth import get_optional_user
 from .config import GEMINI_API_KEY, GEMINI_MODEL, SUPPORTED_LANGUAGES, normalize_lang
 from .database import get_db
 from .disease_kb import DISEASE_PROFILES, build_base_report, get_crop_name, get_disease_name, get_disclaimer
-from .ml_service import predict_leaf_image, save_optimized_image, validate_and_open_image
+from .ml_service import analyze_image_quality_and_foliage, save_optimized_image, validate_and_open_image
 from .nutrient_inference import (
     NUTRIENT_VERSION_TAG,
     get_nutrient_onnx_info,
@@ -115,29 +115,30 @@ async def scan_nutrient_photo(
         raise HTTPException(status_code=400, detail=str(exc))
 
     saved_filename = save_optimized_image(img)
-    pred = predict_leaf_image(img)
+    q = analyze_image_quality_and_foliage(img)
     guest_id = (x_guest_id or "").strip()[:120] or None
     top_preds: list[dict] = []
     n_key = None
     conf = 0.0
     ver_tag = NUTRIENT_VERSION_TAG if is_nutrient_onnx_ready() else "nutrient-pending"
 
-    if pred["status"] == "not_plant":
+    # Reject obvious wrong photos (selfies, blank walls, sky, extreme exposure, zero foliage)
+    # while allowing plucked leaves laid on clean white paper (common in nutrient screening).
+    rej = q.get("rejection_reason")
+    is_wrong_for_nutrient = (
+        rej in {"person_or_skin", "sky_or_screen", "flat_or_wall", "extreme_exposure"}
+        or q.get("foliage_ratio", 0.0) < 0.08
+    )
+
+    if is_wrong_for_nutrient:
         status_val = "not_plant"
-        notes = "Wrong photo detected — image does not clearly show a plant leaf."
+        notes = "Wrong photo detected — please upload a clear close-up of a symptomatic plant leaf."
     elif not is_nutrient_onnx_ready():
         status_val = "model_pending"
         ver_tag = "nutrient-pending"
         notes = (
             "No trained nutrient-deficiency vision model is loaded. "
             "Please use the Soil Health Card tool or consult a KVK expert."
-        )
-    elif pred["status"] == "healthy" and float(pred.get("confidence", 0.0)) >= 0.72:
-        status_val = "healthy"
-        conf = float(pred["confidence"])
-        notes = (
-            "Your leaf looks healthy with no major visible chlorosis/deficiency stress detected by the crop health guard. "
-            "Still test soil periodically using a Soil Health Card."
         )
     else:
         npred = predict_nutrient_image(img)
@@ -148,7 +149,7 @@ async def scan_nutrient_photo(
         ver_tag = npred.get("model_version_tag", NUTRIENT_VERSION_TAG)
         if status_val == "detected_deficiency":
             notes = (
-                "Preliminary visual screening (CoLeaf v2 CC BY 4.0, 82.66% INT8 on coffee leaves). "
+                "Preliminary visual screening (CoLeaf v2 CC BY 4.0, 82.66% INT8 on symptomatic coffee leaves). "
                 "Yellowing/browning can also stem from disease or watering stress — ALWAYS confirm via a Soil Health Card test before fertilizing."
             )
         else:
