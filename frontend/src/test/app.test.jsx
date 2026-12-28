@@ -61,13 +61,19 @@ describe('Multilingual & RTL support (17 languages)', () => {
     });
   });
 
-  it('renders farmer-friendly primary navigation links', () => {
+  it('renders farmer-friendly primary navigation links plus all restored utility tabs', () => {
     localStorage.setItem('krishi_doctor_lang', 'en');
     renderWithProviders(<Navbar />);
     expect(screen.getByRole('link', { name: /home/i })).toHaveAttribute('href', '/');
     expect(screen.getByRole('link', { name: /crop doctor/i })).toHaveAttribute('href', '/scan');
     expect(screen.getByRole('link', { name: /pest detection/i })).toHaveAttribute('href', '/pests');
     expect(screen.getByRole('link', { name: /nutrients/i })).toHaveAttribute('href', '/nutrients');
+    expect(screen.getByRole('link', { name: /mandi/i })).toHaveAttribute('href', '/mandi');
+    expect(screen.getByRole('link', { name: /schemes/i })).toHaveAttribute('href', '/sahayata-kendra');
+    expect(screen.getByRole('link', { name: /stores/i })).toHaveAttribute('href', '/nearby-stores');
+    expect(screen.getByRole('link', { name: /advisory/i })).toHaveAttribute('href', '/advisory');
+    expect(screen.getByRole('link', { name: /community/i })).toHaveAttribute('href', '/community');
+    expect(screen.getByRole('link', { name: /experts/i })).toHaveAttribute('href', '/live-experts');
     expect(screen.getByRole('link', { name: /ask ai doctor/i })).toHaveAttribute('href', '/assistant');
     expect(screen.getByRole('link', { name: /my history/i })).toHaveAttribute('href', '/dashboard');
   });
