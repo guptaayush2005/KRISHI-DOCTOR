@@ -13,7 +13,7 @@ from sqlalchemy import desc, or_
 from sqlalchemy.orm import Session
 
 from .auth import create_access_token, get_current_user, get_optional_user, hash_password, require_admin, require_expert, verify_password
-from .config import JWT_ALGORITHM, JWT_SECRET_KEY, MAX_UPLOAD_BYTES, UPLOAD_DIR, normalize_lang
+from .config import JWT_ALGORITHM, JWT_SECRET_KEY, MAX_UPLOAD_BYTES, PRIVATE_UPLOAD_DIR, UPLOAD_DIR, normalize_lang
 from .database import SessionLocal, get_db
 from .govt_seed import LAST_VERIFIED_DATE, ensure_govt_seed
 from .ml_service import save_optimized_image, validate_and_open_image
@@ -72,7 +72,8 @@ def _save_validated_file(raw: bytes, filename: str, kind: str) -> tuple[str, str
         if ext != ".pdf" or not raw.startswith(b"%PDF-"):
             raise ValueError("Only valid PDF documents are allowed.")
         fname = f"{uuid.uuid4().hex}.pdf"
-        (UPLOAD_DIR / fname).write_bytes(raw)
+        PRIVATE_UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+        (PRIVATE_UPLOAD_DIR / fname).write_bytes(raw)
         return fname, Path(filename or "document.pdf").name
     if kind == "voice":
         if ext not in ALLOWED_AUDIO_EXTS:
@@ -83,35 +84,45 @@ def _save_validated_file(raw: bytes, filename: str, kind: str) -> tuple[str, str
     if kind == "cert":
         if ext not in ALLOWED_DOC_EXTS:
             raise ValueError("Certificate must be PDF, JPG, PNG, or WEBP.")
+        PRIVATE_UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
         if ext == ".pdf":
             if not raw.startswith(b"%PDF-"):
                 raise ValueError("Invalid PDF certificate file.")
             fname = f"{uuid.uuid4().hex}.pdf"
-            (UPLOAD_DIR / fname).write_bytes(raw)
+            (PRIVATE_UPLOAD_DIR / fname).write_bytes(raw)
             return fname, Path(filename or "certificate.pdf").name
         img, _fmt = validate_and_open_image(raw, filename or "cert.jpg")
-        return save_optimized_image(img), Path(filename or "certificate.jpg").name
+        import io
+        from PIL import Image
+        buf = io.BytesIO()
+        copy_img = img.copy()
+        if max(copy_img.size) > 1280:
+            copy_img.thumbnail((1280, 1280), Image.Resampling.LANCZOS)
+        copy_img.save(buf, format="JPEG", quality=86, optimize=True)
+        fname = f"{uuid.uuid4().hex}.jpg"
+        (PRIVATE_UPLOAD_DIR / fname).write_bytes(buf.getvalue())
+        return fname, Path(filename or "certificate.jpg").name
     raise ValueError("Unsupported upload type.")
 
 
-def _serialize_expert(ep: ExpertProfile, saved_ids: set[int] | None = None) -> dict[str, Any]:
+def _serialize_expert(ep: ExpertProfile, saved_ids: set[int] | None = None, include_private: bool = False) -> dict[str, Any]:
     return {
         "id": ep.id,
         "user_id": ep.user_id,
         "name": ep.name,
-        "phone": ep.phone,
+        "phone": ep.phone if include_private else None,
         "qualification": ep.qualification,
         "specialization": ep.specialization,
         "experience_years": ep.experience_years,
         "organization": ep.organization,
-        "registration_no": ep.registration_no,
+        "registration_no": ep.registration_no if include_private else None,
         "languages": ep.languages,
         "state": ep.state,
         "district": ep.district,
         "consultation_fee_inr": int(ep.consultation_fee_inr or 0),
         "bio": ep.bio,
         "photo_url": f"/uploads/{ep.photo_filename}" if ep.photo_filename else None,
-        "certificate_url": f"/uploads/{ep.certificate_filename}" if ep.certificate_filename else None,
+        "certificate_url": f"/api/files/private/{ep.certificate_filename}" if (include_private and ep.certificate_filename) else None,
         "is_verified": ep.is_verified,
         "verification_status": ep.verification_status,
         "availability_status": _is_expert_actually_online(ep),
@@ -174,6 +185,12 @@ def _serialize_consultation(c: ExpertConsultation, db: Session, viewer_uid: int 
 
 
 def _serialize_message(m: ConsultationMessage) -> dict[str, Any]:
+    att_url = None
+    if m.attachment_filename:
+        if m.msg_type == "pdf":
+            att_url = f"/api/files/private/{m.attachment_filename}"
+        else:
+            att_url = f"/uploads/{m.attachment_filename}"
     return {
         "id": m.id,
         "consultation_id": m.consultation_id,
@@ -181,7 +198,7 @@ def _serialize_message(m: ConsultationMessage) -> dict[str, Any]:
         "sender_role": m.sender_role,
         "msg_type": m.msg_type,
         "content": m.content,
-        "attachment_url": f"/uploads/{m.attachment_filename}" if m.attachment_filename else None,
+        "attachment_url": att_url,
         "attachment_name": m.attachment_name,
         "delivered": m.delivered_at is not None,
         "seen": m.seen_at is not None,
@@ -245,8 +262,8 @@ async def register_expert(
     photo: Optional[UploadFile] = File(None),
     db: Session = Depends(get_db),
 ):
-    if len(password) < 6:
-        raise HTTPException(status_code=400, detail="Password must be at least 6 characters.")
+    if len(password) < 8:
+        raise HTTPException(status_code=400, detail="Password must be at least 8 characters.")
     clean_email = str(email).strip().lower()
     if db.query(User).filter(User.email == clean_email).first():
         raise HTTPException(status_code=409, detail="An account with this email already exists.")
@@ -326,7 +343,7 @@ def get_my_expert_profile(user: User = Depends(require_expert), db: Session = De
     ep = db.query(ExpertProfile).filter(ExpertProfile.user_id == user.id).first()
     if not ep:
         raise HTTPException(status_code=404, detail="Expert profile not found.")
-    return _serialize_expert(ep)
+    return _serialize_expert(ep, include_private=True)
 
 
 class AvailabilityPayload(BaseModel):
@@ -348,7 +365,7 @@ async def set_expert_availability(
     ep.last_heartbeat_at = _utcnow() if payload.status != "offline" else None
     db.commit()
     await ws_manager.broadcast_experts({"event": "expert_presence", "expert_id": ep.id, "status": _is_expert_actually_online(ep)})
-    return _serialize_expert(ep)
+    return _serialize_expert(ep, include_private=True)
 
 
 @router.post("/api/experts/heartbeat")
@@ -991,7 +1008,7 @@ class ExpertReviewPayload(BaseModel):
 @router.get("/api/admin/experts/applications")
 def admin_expert_applications(_admin: User = Depends(require_admin), db: Session = Depends(get_db)):
     rows = db.query(ExpertProfile).order_by(desc(ExpertProfile.created_at)).all()
-    return {"count": len(rows), "experts": [_serialize_expert(ep) for ep in rows]}
+    return {"count": len(rows), "experts": [_serialize_expert(ep, include_private=True) for ep in rows]}
 
 
 @router.patch("/api/admin/experts/{expert_id}/review")
@@ -1027,7 +1044,7 @@ async def admin_review_expert(
     db.refresh(ep)
     if ep.user_id:
         await ws_manager.notify_user(ep.user_id, {"event": "verification_update", "status": ep.verification_status})
-    return _serialize_expert(ep)
+    return _serialize_expert(ep, include_private=True)
 
 
 @router.get("/api/admin/experts/{expert_id}/verification-logs")

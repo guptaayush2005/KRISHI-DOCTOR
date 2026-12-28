@@ -71,7 +71,7 @@ export default function TransparencyPage() {
           <div style={{ fontSize: '0.8rem', fontWeight: 700, color: '#92400e' }}>IN TESTING</div>
           <div style={{ fontSize: '2rem', fontWeight: 800, color: '#b45309' }}>{s.in_testing_crops}</div>
           <div style={{ fontSize: '0.82rem', color: 'var(--color-text-secondary)' }}>
-            {hi ? 'फील्ड टेस्ट जारी' : 'Wave 1 planned'}
+            {hi ? 'फील्ड टेस्ट जारी' : 'In field validation'}
           </div>
         </div>
         <div className="card">

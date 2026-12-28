@@ -11,8 +11,7 @@ from typing import Any, Optional
 
 from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, Query, Request, Response, UploadFile, status
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
-from fastapi.staticfiles import StaticFiles
+from fastapi.responses import FileResponse, JSONResponse
 from sqlalchemy import desc, func, or_, text
 from sqlalchemy.orm import Session
 
@@ -33,11 +32,14 @@ from .config import (
     CORS_ORIGINS,
     GEMINI_API_KEY,
     GOOGLE_CLIENT_ID,
+    IS_PRODUCTION,
     MAX_UPLOAD_MB,
+    PRIVATE_UPLOAD_DIR,
     SUPPORTED_LANGUAGES,
     UPLOAD_DIR,
     normalize_lang,
 )
+from .rate_limit import extract_client_identity, rate_limiter
 from .database import get_db, get_db_dialect, init_db
 from .disease_kb import (
     DISEASE_PROFILES,
@@ -146,38 +148,22 @@ app.add_middleware(
 )
 
 
-# Lightweight in-memory sliding-window rate limiter for sensitive endpoints
-_RATE_BUCKETS: dict[str, list[float]] = defaultdict(list)
-
-
-def _check_rate_limit(key: str, max_requests: int, window_seconds: int = 60) -> bool:
-    now = time.time()
-    cutoff = now - window_seconds
-    bucket = [t for t in _RATE_BUCKETS[key] if t >= cutoff]
-    if len(bucket) >= max_requests:
-        _RATE_BUCKETS[key] = bucket
-        return False
-    bucket.append(now)
-    _RATE_BUCKETS[key] = bucket
-    return True
-
-
 @app.middleware("http")
 async def add_security_headers(request: Request, call_next):
     path = str(request.url.path)
-    client_ip = request.client.host if request.client else "unknown"
-    # Rate-limit auth, uploads, and community writes
+    # SEC-003: Bounded, user-aware, Redis-ready rate limiting across auth, uploads, AI & RAG endpoints
     if request.method == "POST":
-        if path.startswith("/api/auth/") and not _check_rate_limit(f"auth:{client_ip}", 30, 60):
-            return JSONResponse(status_code=429, content={"detail": "Too many authentication requests. Please wait a minute."})
-        if path == "/api/experts/register" and not _check_rate_limit(f"ereg:{client_ip}", 15, 60):
-            return JSONResponse(status_code=429, content={"detail": "Too many expert registration requests. Please wait a minute."})
-        if path == "/api/consultations/book" and not _check_rate_limit(f"book:{client_ip}", 20, 60):
-            return JSONResponse(status_code=429, content={"detail": "Too many booking requests. Please wait a moment."})
-        if path == "/api/scan" and not _check_rate_limit(f"scan:{client_ip}", 25, 60):
-            return JSONResponse(status_code=429, content={"detail": "Upload rate limit reached. Please wait a moment."})
-        if path == "/api/contact" and not _check_rate_limit(f"contact:{client_ip}", 10, 60):
-            return JSONResponse(status_code=429, content={"detail": "Too many messages submitted. Please wait."})
+        rule = rate_limiter.match_rule(path)
+        if rule is not None:
+            bucket, max_req, win_s = rule
+            identity = extract_client_identity(request)
+            allowed, retry_after = rate_limiter.check(f"{bucket}:{identity}", max_req, win_s)
+            if not allowed:
+                return JSONResponse(
+                    status_code=429,
+                    content={"detail": "Rate limit exceeded. Please wait before retrying."},
+                    headers={"Retry-After": str(retry_after)},
+                )
 
     try:
         response = await call_next(request)
@@ -185,6 +171,8 @@ async def add_security_headers(request: Request, call_next):
         response.headers["X-Frame-Options"] = "DENY"
         response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
         response.headers["Permissions-Policy"] = "camera=(self), microphone=(self), geolocation=(self)"
+        if IS_PRODUCTION or request.headers.get("x-forwarded-proto") == "https":
+            response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
         if response.status_code >= 500:
             try:
                 from .database import SessionLocal
@@ -219,7 +207,94 @@ app.include_router(wave45_router)
 
 
 UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
-app.mount("/uploads", StaticFiles(directory=str(UPLOAD_DIR)), name="uploads")
+PRIVATE_UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+
+
+def _is_sensitive_filename(filename: str, db: Session) -> bool:
+    """Return True if filename belongs to an expert certificate or private consultation PDF."""
+    from .models import ConsultationMessage, ExpertProfile
+
+    if db.query(ExpertProfile.id).filter(ExpertProfile.certificate_filename == filename).first():
+        return True
+    if db.query(ConsultationMessage.id).filter(
+        ConsultationMessage.attachment_filename == filename,
+        ConsultationMessage.msg_type == "pdf",
+    ).first():
+        return True
+    return False
+
+
+@app.get("/api/files/private/{filename}")
+def get_private_file(
+    filename: str,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """SEC-001: Authenticated & authorized download for expert certificates & consultation PDFs."""
+    from pathlib import Path as _Path
+    from .models import ConsultationMessage, ExpertConsultation, ExpertProfile
+    from .storage_service import get_private_presigned_url
+
+    safe_name = _Path(filename).name
+    if not safe_name or safe_name != filename or ".." in filename or "/" in filename or "\\" in filename:
+        raise HTTPException(status_code=400, detail="Invalid filename.")
+
+    allowed = current_user.role == "admin"
+    if not allowed:
+        ep = db.query(ExpertProfile).filter(ExpertProfile.certificate_filename == safe_name).first()
+        if ep and ep.user_id == current_user.id:
+            allowed = True
+    if not allowed:
+        msg = db.query(ConsultationMessage).filter(ConsultationMessage.attachment_filename == safe_name).first()
+        if msg:
+            cons = db.query(ExpertConsultation).filter(ExpertConsultation.id == msg.consultation_id).first()
+            if cons:
+                ep_c = db.query(ExpertProfile).filter(ExpertProfile.id == cons.expert_id).first() if cons.expert_id else None
+                if cons.user_id == current_user.id or (ep_c and ep_c.user_id == current_user.id):
+                    allowed = True
+    if not allowed:
+        raise HTTPException(status_code=403, detail="Not authorized to access this private document.")
+
+    presigned = get_private_presigned_url(safe_name)
+    if presigned:
+        from fastapi.responses import RedirectResponse
+        return RedirectResponse(url=presigned, status_code=307)
+
+    # Check PRIVATE_UPLOAD_DIR first, then legacy UPLOAD_DIR location (read-only backwards compat)
+    for base in (PRIVATE_UPLOAD_DIR, UPLOAD_DIR):
+        base_res = base.resolve()
+        candidate = (base_res / safe_name).resolve()
+        try:
+            candidate.relative_to(base_res)
+        except ValueError:
+            raise HTTPException(status_code=400, detail="Invalid file path.")
+        if candidate.is_file():
+            return FileResponse(str(candidate))
+    raise HTTPException(status_code=404, detail="Private document not found.")
+
+
+@app.get("/uploads/{filepath:path}")
+def serve_public_upload(filepath: str, db: Session = Depends(get_db)):
+    """SEC-001: Serve public crop/avatar media ONLY — block traversal, private/, certificates & PDFs."""
+    from pathlib import Path as _Path
+
+    if not filepath or ".." in filepath or "\\" in filepath or filepath.startswith("private/"):
+        raise HTTPException(status_code=403, detail="Access denied.")
+    safe_name = _Path(filepath).name
+    if safe_name != filepath:
+        raise HTTPException(status_code=403, detail="Access denied.")
+    if safe_name.lower().endswith(".pdf") or _is_sensitive_filename(safe_name, db):
+        raise HTTPException(status_code=403, detail="Private documents require authentication via /api/files/private/.")
+
+    base_res = UPLOAD_DIR.resolve()
+    candidate = (base_res / safe_name).resolve()
+    try:
+        candidate.relative_to(base_res)
+    except ValueError:
+        raise HTTPException(status_code=403, detail="Access denied.")
+    if not candidate.is_file():
+        raise HTTPException(status_code=404, detail="File not found.")
+    return FileResponse(str(candidate))
 
 
 def _clean_guest_id(raw: Optional[str]) -> Optional[str]:
@@ -234,11 +309,10 @@ def _can_access_scan(scan: Scan, user: Optional[User], guest_id: Optional[str]) 
         return True
     if scan.user_id is not None:
         return user is not None and scan.user_id == user.id
-    # Guest scan: require matching guest_id when guest_id was recorded
+    # SEC-006: Guest scans strictly require matching non-null guest_id (no anonymous IDOR on legacy rows)
     if scan.guest_id:
         return guest_id is not None and scan.guest_id == guest_id
-    # Legacy guest scan created before Phase 2 guest scoping
-    return user is None
+    return False
 
 
 def _scope_scan_query(q, user: Optional[User], guest_id: Optional[str]):

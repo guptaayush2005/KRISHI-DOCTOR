@@ -16,7 +16,8 @@
       "headers": [
         { "key": "X-Content-Type-Options", "value": "nosniff" },
         { "key": "X-Frame-Options", "value": "DENY" },
-        { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" }
+        { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" },
+        { "key": "Content-Security-Policy", "value": "default-src 'self'; script-src 'self' 'unsafe-inline' https://accounts.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https://krishi-doctor-api-849y.onrender.com https://*.r2.cloudflarestorage.com; connect-src 'self' https://krishi-doctor-api-849y.onrender.com wss://krishi-doctor-api-849y.onrender.com https://api.open-meteo.com https://geocoding-api.open-meteo.com https://overpass-api.de https://nominatim.openstreetmap.org https://accounts.google.com; media-src 'self' blob: https://krishi-doctor-api-849y.onrender.com; frame-ancestors 'none'; base-uri 'self';" }
       ]
     }
   ]

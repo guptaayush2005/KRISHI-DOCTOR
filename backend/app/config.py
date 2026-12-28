@@ -9,7 +9,27 @@ load_dotenv(BACKEND_DIR / ".env")
 
 DATABASE_URL = os.getenv("DATABASE_URL", f"sqlite:///{(BACKEND_DIR / 'krishi_doctor.db').as_posix()}")
 
-JWT_SECRET_KEY = os.getenv("JWT_SECRET_KEY", "krishi-doctor-dev-secret-change-in-production-2026")
+ENV = os.getenv("ENV", "production" if os.getenv("RENDER", "").lower() == "true" else "development").strip().lower()
+IS_PRODUCTION = ENV == "production"
+
+_DEV_JWT_PLACEHOLDER = "krishi-doctor-dev-secret-change-in-production-2026"
+_raw_jwt_secret = os.getenv("JWT_SECRET_KEY", "").strip()
+
+
+def validate_jwt_secret(secret: str, is_production: bool) -> str:
+    """Fail closed in production if JWT_SECRET_KEY is missing, weak, or uses the dev placeholder."""
+    if is_production:
+        if not secret or secret == _DEV_JWT_PLACEHOLDER or "change-in-production" in secret or len(secret) < 32:
+            raise RuntimeError(
+                "Insecure JWT_SECRET_KEY configuration for production: set a unique secret of at least 32 characters."
+            )
+        return secret
+    if not secret:
+        return _DEV_JWT_PLACEHOLDER
+    return secret
+
+
+JWT_SECRET_KEY = validate_jwt_secret(_raw_jwt_secret, IS_PRODUCTION)
 JWT_ALGORITHM = "HS256"
 JWT_EXPIRE_HOURS = int(os.getenv("JWT_EXPIRE_HOURS", "168"))
 
@@ -33,6 +53,8 @@ ALLOWED_IMAGE_FORMATS = {"JPEG", "PNG", "WEBP"}
 _upload_dir_env = os.getenv("UPLOAD_DIR", "")
 UPLOAD_DIR = Path(_upload_dir_env) if _upload_dir_env else (BACKEND_DIR / "uploads")
 UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+PRIVATE_UPLOAD_DIR = UPLOAD_DIR / "private"
+PRIVATE_UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
 
 _model_path_env = os.getenv("MODEL_PATH", "")
 MODEL_PATH = Path(_model_path_env) if _model_path_env else (PROJECT_ROOT / "model" / "crop_disease_model.pth")

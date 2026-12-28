@@ -1,0 +1,229 @@
+"""Automated security & API regression tests for KRISHI DOCTOR Phase 1 Hardening.
+
+Uses an isolated temporary SQLite database and temp upload directory so production
+data (TiDB Cloud MySQL) is NEVER touched!
+"""
+
+import io
+import os
+import sys
+import tempfile
+from pathlib import Path
+
+import pytest
+
+# Force isolated dev/test environment BEFORE importing app modules
+_TMP = tempfile.TemporaryDirectory(prefix="kd_pytest_", ignore_cleanup_errors=True)
+_TMP_PATH = Path(_TMP.name)
+os.environ["ENV"] = "development"
+os.environ["DATABASE_URL"] = f"sqlite:///{(_TMP_PATH / 'test.db').as_posix()}"
+os.environ["UPLOAD_DIR"] = str(_TMP_PATH / "uploads")
+os.environ["JWT_SECRET_KEY"] = "pytest-isolated-secret-key-at-least-32-chars-long"
+os.environ["GEMINI_API_KEY"] = ""  # keep tests offline & deterministic
+
+BACKEND_DIR = Path(__file__).resolve().parent.parent
+if str(BACKEND_DIR) not in sys.path:
+    sys.path.insert(0, str(BACKEND_DIR))
+
+from fastapi.testclient import TestClient  # noqa: E402
+from app import config, main, storage_service  # noqa: E402
+from app.auth import create_access_token, hash_password  # noqa: E402
+from app.database import SessionLocal, init_db  # noqa: E402
+from app.models import ExpertProfile, Scan, User  # noqa: E402
+from app.rate_limit import SlidingWindowRateLimiter, rate_limiter  # noqa: E402
+
+init_db()
+client = TestClient(main.app)
+
+
+@pytest.fixture(autouse=True)
+def _reset_rl():
+    rate_limiter.reset_for_tests()
+    yield
+    rate_limiter.reset_for_tests()
+
+
+def _create_user(email: str, role: str = "user", password: str = "StrongPass123!") -> tuple[int, str]:
+    with SessionLocal() as db:
+        existing = db.query(User).filter(User.email == email).first()
+        if existing:
+            return existing.id, create_access_token(existing.id, existing.email, existing.token_version or 1)
+        u = User(
+            name=email.split("@")[0],
+            email=email,
+            password_hash=hash_password(password),
+            auth_provider="local",
+            role=role,
+            is_active=True,
+            preferred_language="hi",
+        )
+        db.add(u)
+        db.commit()
+        db.refresh(u)
+        return u.id, create_access_token(u.id, u.email, u.token_version or 1)
+
+
+def test_health_and_security_headers():
+    r = client.get("/api/health", headers={"x-forwarded-proto": "https"})
+    assert r.status_code == 200
+    data = r.json()
+    assert data["status"] == "ok"
+    assert r.headers.get("X-Content-Type-Options") == "nosniff"
+    assert r.headers.get("X-Frame-Options") == "DENY"
+    assert r.headers.get("Referrer-Policy") == "strict-origin-when-cross-origin"
+    assert "max-age=31536000" in (r.headers.get("Strict-Transport-Security") or "")
+
+
+def test_sec002_jwt_secret_fails_closed_in_production():
+    with pytest.raises(RuntimeError):
+        config.validate_jwt_secret("", True)
+    with pytest.raises(RuntimeError):
+        config.validate_jwt_secret("short-secret", True)
+    with pytest.raises(RuntimeError):
+        config.validate_jwt_secret("krishi-doctor-dev-secret-change-in-production-2026", True)
+    strong = "a" * 40
+    assert config.validate_jwt_secret(strong, True) == strong
+    # Dev mode stays safe & usable
+    assert bool(config.validate_jwt_secret("", False))
+
+
+def test_rbac_admin_and_token_revocation():
+    assert client.get("/api/admin/overview").status_code == 401
+    farmer_id, farmer_tok = _create_user("farmer_rbac@test.local", role="user")
+    assert client.get("/api/admin/overview", headers={"Authorization": f"Bearer {farmer_tok}"}).status_code == 403
+    _, admin_tok = _create_user("admin_rbac@test.local", role="admin")
+    assert client.get("/api/admin/overview", headers={"Authorization": f"Bearer {admin_tok}"}).status_code == 200
+
+    # Revoke farmer session via token_version bump
+    with SessionLocal() as db:
+        u = db.query(User).filter(User.id == farmer_id).first()
+        u.token_version = (u.token_version or 1) + 1
+        db.commit()
+    assert client.get("/api/auth/me", headers={"Authorization": f"Bearer {farmer_tok}"}).status_code == 401
+
+
+def test_sec001_private_certificate_and_traversal_protection():
+    exp_uid, exp_tok = _create_user("exp_priv@test.local", role="expert")
+    _, other_tok = _create_user("other_farmer@test.local", role="user")
+    _, admin_tok = _create_user("adm_priv@test.local", role="admin")
+
+    cert_name = "testcert123.pdf"
+    config.PRIVATE_UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+    (config.PRIVATE_UPLOAD_DIR / cert_name).write_bytes(b"%PDF-1.4\n%test cert\n")
+
+    with SessionLocal() as db:
+        if not db.query(ExpertProfile).filter(ExpertProfile.user_id == exp_uid).first():
+            db.add(ExpertProfile(
+                user_id=exp_uid,
+                name="Dr. Test",
+                qualification="PhD",
+                specialization="Pathology",
+                certificate_filename=cert_name,
+                verification_status="pending",
+                is_verified=False,
+            ))
+            db.commit()
+
+    # Public /uploads MUST block private/, .pdf, and traversal
+    assert client.get(f"/uploads/{cert_name}").status_code == 403
+    assert client.get(f"/uploads/private/{cert_name}").status_code == 403
+    assert client.get("/uploads/../../etc/passwd").status_code in (400, 403, 404)
+
+    # /api/files/private requires auth & ownership/admin
+    assert client.get(f"/api/files/private/{cert_name}").status_code == 401
+    assert client.get(f"/api/files/private/{cert_name}", headers={"Authorization": f"Bearer {other_tok}"}).status_code == 403
+    assert client.get(f"/api/files/private/{cert_name}", headers={"Authorization": f"Bearer {exp_tok}"}).status_code == 200
+    assert client.get(f"/api/files/private/{cert_name}", headers={"Authorization": f"Bearer {admin_tok}"}).status_code == 200
+
+    # Public expert list must NOT expose private fields
+    pub = client.get("/api/experts")
+    assert pub.status_code == 200
+    for item in pub.json().get("experts", []):
+        assert item.get("certificate_url") is None
+        assert item.get("phone") is None
+
+
+def test_sec003_rate_limiter_coverage_and_bounded_memory():
+    rl = SlidingWindowRateLimiter(max_buckets=120, redis_url="")
+    for p in ["/api/scan/unified", "/api/pests/scan", "/api/nutrients/scan", "/api/assistant/rag", "/api/chat", "/api/auth/login"]:
+        assert rl.match_rule(p) is not None, f"Missing rate-limit rule for {p}"
+
+    ok1, _ = rl.check("test:ip1", 2, 60)
+    ok2, _ = rl.check("test:ip1", 2, 60)
+    ok3, retry = rl.check("test:ip1", 2, 60)
+    assert ok1 and ok2 and (not ok3) and retry >= 1
+
+    # Memory bound check across 300 distinct IPs
+    for i in range(300):
+        rl.check(f"flood:{i}", 5, 60)
+    assert rl.bucket_count() <= 120
+
+    # Endpoint returns HTTP 429 with Retry-After
+    last = None
+    for _ in range(12):
+        last = client.post("/api/contact", json={"name": "A", "email": "a@b.co", "subject": "Hi", "message": "Hello test"})
+    assert last is not None and last.status_code == 429
+    assert int(last.headers.get("Retry-After", "0")) >= 1
+
+
+def test_sec004_expert_password_min_8_chars():
+    r = client.post(
+        "/api/experts/register",
+        data={
+            "name": "Short Pw",
+            "email": "shortpw@example.com",
+            "phone": "9999999999",
+            "password": "short",
+            "qualification": "MSc",
+            "specialization": "Agronomy",
+        },
+    )
+    assert r.status_code == 400
+    assert "8 characters" in r.json().get("detail", "")
+
+
+def test_sec006_legacy_null_guest_scan_blocked():
+    with SessionLocal() as db:
+        s = Scan(
+            user_id=None,
+            guest_id=None,
+            image_filename="legacy.jpg",
+            status="healthy",
+            prediction_key="Tomato_healthy",
+            confidence=0.9,
+            report_language="hi",
+        )
+        db.add(s)
+        db.commit()
+        db.refresh(s)
+        sid = s.id
+    assert client.get(f"/api/scans/{sid}").status_code in (401, 403)
+
+
+def test_ops001_storage_service_validation_and_private_isolation():
+    with pytest.raises(ValueError):
+        storage_service._safe_filename("../evil.jpg")
+    with pytest.raises(ValueError):
+        storage_service._safe_filename("shell.php")
+    url = storage_service.save_bytes("unitpriv1.pdf", b"%PDF-1.4\n%", content_type="application/pdf", private=True)
+    assert url == "/api/files/private/unitpriv1.pdf"
+    assert (config.PRIVATE_UPLOAD_DIR / "unitpriv1.pdf").is_file()
+    pub_url = storage_service.save_bytes("unitpub1.jpg", b"\xff\xd8\xff\xe0", content_type="image/jpeg", private=False)
+    assert pub_url == "/uploads/unitpub1.jpg"
+
+
+def test_public_upload_serves_valid_public_image_only():
+    (config.UPLOAD_DIR / "publeaf123.jpg").write_bytes(b"\xff\xd8\xff\xe0test")
+    r = client.get("/uploads/publeaf123.jpg")
+    assert r.status_code == 200
+    assert client.get("/uploads/does_not_exist.jpg").status_code == 404
+
+
+def test_all_three_onnx_model_artifacts_present():
+    model_dir = config.PROJECT_ROOT / "model"
+    assert (model_dir / "v3_effv2s_int8.onnx").is_file()
+    assert (model_dir / "wave3_pests_int8.onnx").is_file()
+    assert (model_dir / "wave4_nutrients_int8.onnx").is_file()
+    assert (model_dir / "v3_class_names.json").is_file()
+    assert (model_dir / "wave3_pest_classes.json").is_file()
+    assert (model_dir / "wave4_nutrient_classes.json").is_file()
