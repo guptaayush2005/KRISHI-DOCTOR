@@ -412,6 +412,12 @@ def rag_farmer_assistant(
         "language": lang,
         "engine": engine,
         "gemini_status": gemini_status,
+        "gemini_key_shape": {
+            "set": bool(GEMINI_API_KEY),
+            "len": len(GEMINI_API_KEY),
+            "has_ascii_only": GEMINI_API_KEY.isascii() if GEMINI_API_KEY else True,
+            "is_standard_prefix": GEMINI_API_KEY.startswith("AIza") if GEMINI_API_KEY else False,
+        },
         "sources": sources,
         "supported_languages_count": len(SUPPORTED_LANGUAGES),
     }

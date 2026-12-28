@@ -51,7 +51,7 @@ ONNX_TEMPERATURE = float(os.getenv("ONNX_TEMPERATURE", "1.08"))
 CONFIDENCE_THRESHOLD = float(os.getenv("CONFIDENCE_THRESHOLD", "0.65"))
 
 GOOGLE_CLIENT_ID = os.getenv("GOOGLE_CLIENT_ID", "").strip()
-GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "").strip()
+GEMINI_API_KEY = "".join(os.getenv("GEMINI_API_KEY", "").replace('"', "").replace("'", "").split())
 GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-2.5-flash").strip()
 
 # Paid Consultation & Payment Gateway Config (kept strictly backend-only)
