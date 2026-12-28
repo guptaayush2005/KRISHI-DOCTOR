@@ -212,6 +212,26 @@ def test_ops001_storage_service_validation_and_private_isolation():
     assert pub_url == "/uploads/unitpub1.jpg"
 
 
+    # Direct storage MIME + metadata + delete verification (OPS-001 Phase 2)
+    with pytest.raises(ValueError):
+        storage_service.save_bytes("bad_mime.jpg", b"abc", content_type="text/html")
+
+    url_pub = storage_service.save_bytes("meta_leaf.jpg", b"img-data-123", content_type="image/jpeg", private=False)
+    assert url_pub == "/uploads/meta_leaf.jpg"
+    meta = storage_service.get_object_metadata("meta_leaf.jpg", private=False)
+    assert meta is not None and meta["size_bytes"] == 12 and meta["content_type"] == "image/jpeg"
+    assert storage_service.delete_object("meta_leaf.jpg", private=False) is True
+    assert storage_service.get_object_metadata("meta_leaf.jpg", private=False) is None
+
+
+def test_supported_languages_include_assamese_and_urdu():
+    r = client.get("/api/languages")
+    assert r.status_code == 200
+    codes = {item["code"] for item in r.json().get("languages", [])}
+    for code in ("hi", "en", "bho", "bn", "pa", "mr", "gu", "ta", "te", "kn", "ml", "or", "as", "ur", "es", "fr", "ar"):
+        assert code in codes
+
+
 def test_public_upload_serves_valid_public_image_only():
     (config.UPLOAD_DIR / "publeaf123.jpg").write_bytes(b"\xff\xd8\xff\xe0test")
     r = client.get("/uploads/publeaf123.jpg")

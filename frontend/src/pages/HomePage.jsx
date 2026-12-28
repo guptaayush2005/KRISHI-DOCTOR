@@ -148,6 +148,35 @@ export default function HomePage() {
         </div>
       </section>
 
+      {/* QUICK 3-MODE DIAGNOSIS LAUNCHER */}
+      <section className="section" style={{ paddingTop: 24, paddingBottom: 16 }}>
+        <div className="container">
+          <div className="grid-3" style={{ gap: 14 }}>
+            <Link to="/scan" className="card" style={{ display: 'flex', alignItems: 'center', gap: 14, padding: 18, borderColor: 'var(--color-primary-border)' }}>
+              <span className="icon-box" style={{ flexShrink: 0 }}><Camera size={22} /></span>
+              <div>
+                <strong style={{ display: 'block', color: 'var(--color-primary)' }}>{hi ? '1. फसल रोग जांच' : '1. Crop Disease'}</strong>
+                <small style={{ color: 'var(--color-text-secondary)' }}>{hi ? '19 फसलें • 50 रोग पहचान' : '19 crops • 50 disease classes'}</small>
+              </div>
+            </Link>
+            <Link to="/pests" className="card" style={{ display: 'flex', alignItems: 'center', gap: 14, padding: 18, borderColor: 'var(--color-primary-border)' }}>
+              <span className="icon-box icon-box-yellow" style={{ flexShrink: 0 }}><Sprout size={22} /></span>
+              <div>
+                <strong style={{ display: 'block', color: 'var(--color-primary)' }}>{hi ? '2. कीट पहचान' : '2. Pest Detection'}</strong>
+                <small style={{ color: 'var(--color-text-secondary)' }}>{hi ? '7 प्रमुख कृषि कीट' : '7 major agricultural pests'}</small>
+              </div>
+            </Link>
+            <Link to="/nutrients" className="card" style={{ display: 'flex', alignItems: 'center', gap: 14, padding: 18, borderColor: 'var(--color-primary-border)' }}>
+              <span className="icon-box icon-box-green" style={{ flexShrink: 0 }}><Leaf size={22} /></span>
+              <div>
+                <strong style={{ display: 'block', color: 'var(--color-primary)' }}>{hi ? '3. पोषक तत्व कमी' : '3. Nutrient Deficiency'}</strong>
+                <small style={{ color: 'var(--color-text-secondary)' }}>{hi ? '8 पोषक तत्व जांच (B, Ca, Fe, Mg, Mn, N, P, K)' : '8 visual deficiency classes'}</small>
+              </div>
+            </Link>
+          </div>
+        </div>
+      </section>
+
       {/* FEATURES */}
       <section className="section">
         <div className="container">

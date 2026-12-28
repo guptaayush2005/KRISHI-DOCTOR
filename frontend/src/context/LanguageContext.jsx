@@ -21,8 +21,9 @@ export function LanguageProvider({ children }) {
   });
 
   useEffect(() => {
+    const isRtl = language === 'ar' || language === 'ur';
     document.documentElement.lang = language;
-    document.documentElement.dir = language === 'ar' ? 'rtl' : 'ltr';
+    document.documentElement.dir = isRtl ? 'rtl' : 'ltr';
     try {
       localStorage.setItem(STORAGE_KEY, language);
     } catch {

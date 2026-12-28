@@ -1,28 +1,34 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
-import { Bot, Mic, MicOff, PlusCircle, RotateCcw, Send, Sparkles, Square, Volume2, VolumeX } from 'lucide-react';
+import {
+  AlertCircle,
+  Bot,
+  Mic,
+  MicOff,
+  Pause,
+  Play,
+  PlusCircle,
+  RotateCcw,
+  Send,
+  Sparkles,
+  Square,
+  Volume2,
+  VolumeX,
+} from 'lucide-react';
 import { api } from '../services/api';
+import {
+  createBrowserRecognizer,
+  getVoiceCompatibility,
+  isBrowserSttAvailable,
+  isBrowserTtsAvailable,
+  pauseSpeech,
+  resumeSpeech,
+  speakWithProvider,
+  stopAllSpeech,
+} from '../services/voiceService';
 import { useLanguage } from '../context/LanguageContext';
 
 const SESSION_KEY = 'krishi_doctor_chat_session';
-
-const LANG_LOCALE_MAP = {
-  hi: 'hi-IN',
-  en: 'en-IN',
-  bho: 'hi-IN',
-  pa: 'pa-IN',
-  mr: 'mr-IN',
-  gu: 'gu-IN',
-  bn: 'bn-IN',
-  ta: 'ta-IN',
-  te: 'te-IN',
-  kn: 'kn-IN',
-  ml: 'ml-IN',
-  or: 'or-IN',
-  es: 'es-ES',
-  fr: 'fr-FR',
-  ar: 'ar-SA',
-};
 
 function getSessionId() {
   try {
@@ -46,13 +52,21 @@ export default function AssistantPage() {
   const [sessionId, setSessionId] = useState(getSessionId);
   const [messages, setMessages] = useState([]);
   const [input, setInput] = useState(location.state?.prompt || '');
+  const [interimText, setInterimText] = useState('');
+  const [transcriptPreview, setTranscriptPreview] = useState('');
   const [loading, setLoading] = useState(false);
   const [engineLabel, setEngineLabel] = useState('');
   const [listening, setListening] = useState(false);
   const [speakingId, setSpeakingId] = useState(null);
+  const [isPaused, setIsPaused] = useState(false);
   const [autoSpeak, setAutoSpeak] = useState(false);
+  const [muted, setMuted] = useState(false);
+  const [speechRate, setSpeechRate] = useState(0.95);
   const [error, setError] = useState('');
   const [voiceNote, setVoiceNote] = useState('');
+
+  const voiceInfo = useMemo(() => getVoiceCompatibility(language), [language]);
+  const isHindiLike = language === 'hi' || language === 'bho';
 
   const quickPrompts = [
     t('chatQ1'),
@@ -82,7 +96,7 @@ export default function AssistantPage() {
 
   useEffect(() => {
     return () => {
-      stopSpeaking();
+      stopAllSpeech();
       if (recognitionRef.current) {
         try {
           recognitionRef.current.stop();
@@ -94,41 +108,56 @@ export default function AssistantPage() {
   }, []);
 
   const stopSpeaking = () => {
-    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-      window.speechSynthesis.cancel();
-    }
+    stopAllSpeech();
     setSpeakingId(null);
+    setIsPaused(false);
   };
 
   const speakText = (text, id = 'latest') => {
     setVoiceNote('');
-    if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
+    if (muted) return;
+    if (!isBrowserTtsAvailable()) {
       setVoiceNote(t('voiceNoTts'));
       return;
     }
-    window.speechSynthesis.cancel();
 
-    const locale = LANG_LOCALE_MAP[language] || 'hi-IN';
-    const langPrefix = locale.split('-')[0].toLowerCase();
-    const voices = window.speechSynthesis.getVoices();
-    const matchedVoice =
-      voices.find((v) => v.lang.toLowerCase() === locale.toLowerCase()) ||
-      voices.find((v) => v.lang.toLowerCase().startsWith(langPrefix)) ||
-      (langPrefix !== 'en' ? voices.find((v) => v.lang.toLowerCase().startsWith('hi')) : null);
+    const result = speakWithProvider({
+      text,
+      langCode: language,
+      rate: speechRate,
+      muted,
+      onStart: () => {
+        setSpeakingId(id);
+        setIsPaused(false);
+      },
+      onEnd: () => {
+        setSpeakingId(null);
+        setIsPaused(false);
+      },
+      onError: () => {
+        setSpeakingId(null);
+        setIsPaused(false);
+      },
+    });
 
-    if (!matchedVoice && voices.length > 0 && langPrefix !== 'en') {
-      setVoiceNote(t('voiceNoTts'));
+    if (result.usedFallback) {
+      setVoiceNote(
+        isHindiLike
+          ? `वॉइस सूचना: "${language}" के लिए नेटिव ब्राउज़र वॉइस उपलब्ध न होने पर ${result.locale || 'hi-IN'} फ़ॉलबैक उपयोग हो रहा है।`
+          : `Voice notice: native "${language}" voice unavailable in this browser; using ${result.locale || 'fallback'} voice.`
+      );
     }
+  };
 
-    const utterance = new SpeechSynthesisUtterance(text.replace(/[•*#]/g, ' '));
-    utterance.lang = matchedVoice?.lang || locale;
-    if (matchedVoice) utterance.voice = matchedVoice;
-    utterance.rate = 0.96;
-
-    utterance.onstart = () => setSpeakingId(id);
-    utterance.onend = () => setSpeakingId(null);
-    utterance.onerror = () => setSpeakingId(null);
-    window.speechSynthesis.speak(utterance);
+  const togglePause = () => {
+    if (!speakingId) return;
+    if (isPaused) {
+      resumeSpeech();
+      setIsPaused(false);
+    } else {
+      pauseSpeech();
+      setIsPaused(true);
+    }
   };
 
   const sendMessage = async (textToSend) => {
@@ -136,6 +165,8 @@ export default function AssistantPage() {
     if (!clean || loading) return;
     setError('');
     setInput('');
+    setTranscriptPreview('');
+    setInterimText('');
     setMessages((prev) => [...prev, { id: `u-${Date.now()}`, role: 'user', content: clean }]);
     setLoading(true);
     try {
@@ -157,7 +188,7 @@ export default function AssistantPage() {
         ...prev,
         { id: botId, role: 'assistant', content: res.reply, engine: res.engine, sources: res.sources || [] },
       ]);
-      if (autoSpeak) {
+      if (autoSpeak && !muted) {
         speakText(res.reply, botId);
       }
     } catch (err) {
@@ -177,41 +208,78 @@ export default function AssistantPage() {
     }
     setSessionId(sid);
     setMessages([]);
+    setTranscriptPreview('');
+    setInterimText('');
     setError('');
   };
 
-  const toggleVoiceInput = () => {
-    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!SpeechRecognition) {
-      setError('Speech-to-text is not supported in this browser. Try Chrome or Edge on Android/Desktop.');
+  const startVoiceInput = () => {
+    if (!isBrowserSttAvailable()) {
+      setError(
+        isHindiLike
+          ? 'इस ब्राउज़र में वॉइस टाइपिंग समर्थित नहीं है। कृपया Chrome या Edge का उपयोग करें।'
+          : 'Speech-to-text is not supported in this browser. Try Chrome or Edge on Android/Desktop.'
+      );
       return;
     }
+    stopSpeaking();
+    setError('');
+    setVoiceNote(voiceInfo.stt === 'fallback' || voiceInfo.stt === 'limited' ? voiceInfo.note : '');
+    setInterimText('');
+
+    const recognition = createBrowserRecognizer({
+      langCode: language,
+      interimResults: true,
+      onInterim: (txt) => setInterimText(txt),
+      onFinal: (txt) => {
+        setInterimText('');
+        setTranscriptPreview((prev) => (prev ? `${prev} ${txt}` : txt));
+        setInput((prev) => (prev ? `${prev} ${txt}` : txt));
+      },
+      onError: (errCode) => {
+        setListening(false);
+        setInterimText('');
+        if (errCode === 'not-allowed') {
+          setError(
+            isHindiLike
+              ? 'माइक्रोफ़ोन की अनुमति नहीं मिली। कृपया ब्राउज़र/ऐप सेटिंग में Mic Allow करें।'
+              : 'Microphone permission denied. Please allow microphone access in your browser/app settings.'
+          );
+        } else if (errCode !== 'aborted' && errCode !== 'no-speech') {
+          setError(
+            isHindiLike
+              ? `आवाज़ पहचान में समस्या (${errCode})। कृपया फिर से बोलें या टाइप करें।`
+              : `Speech recognition error (${errCode}). Please retry or type your question.`
+          );
+        }
+      },
+      onEnd: () => {
+        setListening(false);
+        setInterimText('');
+      },
+    });
+
+    if (!recognition) return;
+    recognitionRef.current = recognition;
+    setListening(true);
+    try {
+      recognition.start();
+    } catch {
+      setListening(false);
+    }
+  };
+
+  const toggleVoiceInput = () => {
     if (listening && recognitionRef.current) {
       recognitionRef.current.stop();
       setListening(false);
       return;
     }
-    stopSpeaking();
-    setError('');
-    const recognition = new SpeechRecognition();
-    recognitionRef.current = recognition;
-    recognition.lang = LANG_LOCALE_MAP[language] || 'hi-IN';
-    recognition.interimResults = false;
-    recognition.continuous = false;
-    setListening(true);
-    recognition.onresult = (event) => {
-      const transcript = event.results?.[0]?.[0]?.transcript || '';
-      if (transcript) {
-        setInput((prev) => (prev ? `${prev} ${transcript}` : transcript));
-      }
-    };
-    recognition.onerror = () => setListening(false);
-    recognition.onend = () => setListening(false);
-    recognition.start();
+    startVoiceInput();
   };
 
   return (
-    <div className="container section" style={{ maxWidth: 920, paddingTop: 24, paddingBottom: 24 }}>
+    <div className="container section" style={{ maxWidth: 940, paddingTop: 24, paddingBottom: 24 }}>
       <div
         style={{
           display: 'flex',
@@ -219,7 +287,7 @@ export default function AssistantPage() {
           justifyContent: 'space-between',
           alignItems: 'center',
           gap: 10,
-          marginBottom: 14,
+          marginBottom: 12,
         }}
       >
         <div>
@@ -232,23 +300,68 @@ export default function AssistantPage() {
         </div>
 
         <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
+          <span
+            className={`badge ${voiceInfo.stt === 'supported' ? 'badge-healthy' : voiceInfo.stt === 'fallback' || voiceInfo.stt === 'limited' ? 'badge-warning' : 'badge-info'}`}
+            title={voiceInfo.note}
+          >
+            <Mic size={12} />
+            <span>
+              Voice: {voiceInfo.locale} ({voiceInfo.stt.replace('_', ' ')})
+            </span>
+          </span>
+
+          <label htmlFor="voice-speed-select" className="sr-only">Speech speed</label>
+          <select
+            id="voice-speed-select"
+            className="select"
+            style={{ width: 'auto', minHeight: 34, padding: '4px 10px', fontSize: '0.8rem' }}
+            value={speechRate}
+            onChange={(e) => setSpeechRate(Number(e.target.value))}
+            aria-label="Speech playback speed"
+          >
+            <option value={0.75}>0.75× Slow</option>
+            <option value={0.95}>1.0× Normal</option>
+            <option value={1.2}>1.2× Fast</option>
+          </select>
+
           <button
             type="button"
-            className={`btn btn-sm ${autoSpeak ? 'btn-secondary' : 'btn-outline'}`}
+            className={`btn btn-sm ${autoSpeak && !muted ? 'btn-secondary' : 'btn-outline'}`}
             onClick={() => {
               if (autoSpeak) stopSpeaking();
               setAutoSpeak((v) => !v);
             }}
+            aria-pressed={autoSpeak}
           >
-            {autoSpeak ? <Volume2 size={15} /> : <VolumeX size={15} />}
+            {autoSpeak && !muted ? <Volume2 size={15} /> : <VolumeX size={15} />}
             <span>{t('voiceAutoSpeak')}</span>
           </button>
 
+          <button
+            type="button"
+            className={`btn btn-sm ${muted ? 'btn-danger' : 'btn-outline'}`}
+            onClick={() => {
+              if (!muted) stopSpeaking();
+              setMuted((v) => !v);
+            }}
+            aria-label={muted ? 'Unmute voice assistant' : 'Mute voice assistant'}
+            title={muted ? 'Unmute' : 'Mute'}
+          >
+            {muted ? <VolumeX size={15} /> : <Volume2 size={15} />}
+            <span>{muted ? (isHindiLike ? 'म्यूट' : 'Muted') : (isHindiLike ? 'आवाज़ चालू' : 'Sound On')}</span>
+          </button>
+
           {speakingId && (
-            <button type="button" className="btn btn-danger btn-sm" onClick={stopSpeaking}>
-              <Square size={14} />
-              <span>{t('voiceStop')}</span>
-            </button>
+            <>
+              <button type="button" className="btn btn-outline btn-sm" onClick={togglePause}>
+                {isPaused ? <Play size={14} /> : <Pause size={14} />}
+                <span>{isPaused ? (isHindiLike ? 'जारी रखें' : 'Resume') : (isHindiLike ? 'रोकें' : 'Pause')}</span>
+              </button>
+              <button type="button" className="btn btn-danger btn-sm" onClick={stopSpeaking}>
+                <Square size={14} />
+                <span>{t('voiceStop')}</span>
+              </button>
+            </>
           )}
 
           {engineLabel && (
@@ -265,8 +378,15 @@ export default function AssistantPage() {
         </div>
       </div>
 
+      {(voiceInfo.stt === 'fallback' || voiceInfo.stt === 'limited') && (
+        <div className="alert alert-warning" style={{ marginBottom: 12, padding: '8px 14px', fontSize: '0.84rem' }}>
+          <AlertCircle size={16} style={{ flexShrink: 0 }} />
+          <span>{voiceInfo.note}</span>
+        </div>
+      )}
+
       {voiceNote && (
-        <div className="alert alert-info" style={{ marginBottom: 12, padding: '8px 14px', fontSize: '0.85rem' }}>
+        <div className="alert alert-info" style={{ marginBottom: 12, padding: '8px 14px', fontSize: '0.84rem' }}>
           {voiceNote}
         </div>
       )}
@@ -274,18 +394,20 @@ export default function AssistantPage() {
       <div className="chat-shell">
         <div className="chat-messages">
           {messages.length === 0 && (
-            <div style={{ margin: 'auto', maxWidth: 560, textAlign: 'center', padding: '16px 8px' }}>
+            <div style={{ margin: 'auto', maxWidth: 580, textAlign: 'center', padding: '16px 8px' }}>
               <div
                 className="icon-box icon-box-green"
-                style={{ width: 58, height: 58, borderRadius: 18, margin: '0 auto 14px' }}
+                style={{ width: 62, height: 62, borderRadius: 20, margin: '0 auto 14px' }}
               >
-                <Bot size={30} />
+                <Bot size={32} />
               </div>
-              <h2 style={{ margin: '0 0 8px', fontSize: '1.15rem', color: 'var(--color-primary)' }}>
-                {t('chatTitle')}
+              <h2 style={{ margin: '0 0 8px', fontSize: '1.2rem', color: 'var(--color-primary)' }}>
+                {isHindiLike ? 'AI किसान वॉइस सहायक' : 'AI Kisan Voice Assistant'}
               </h2>
-              <p style={{ margin: '0 0 18px', fontSize: '0.92rem', color: 'var(--color-text-secondary)' }}>
-                {t('chatQuickTitle')}
+              <p style={{ margin: '0 0 18px', fontSize: '0.94rem', color: 'var(--color-text-secondary)' }}>
+                {isHindiLike
+                  ? 'बोलकर (Mic दबाकर) या लिखकर अपनी फसल की समस्या पूछें — प्रमाणित कृषि स्रोतों से जवाब पाएं।'
+                  : 'Ask your farming question by speaking (tap Mic) or typing — grounded in verified agricultural sources.'}
               </p>
               <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 8 }}>
                 {quickPrompts.map((qp, idx) => (
@@ -293,7 +415,7 @@ export default function AssistantPage() {
                     key={idx}
                     type="button"
                     className="btn btn-outline btn-sm"
-                    style={{ borderRadius: 999, whiteSpace: 'normal', textAlign: 'left' }}
+                    style={{ borderRadius: 999, whiteSpace: 'normal', textAlign: 'left', minHeight: 40 }}
                     onClick={() => sendMessage(qp)}
                   >
                     {qp}
@@ -310,23 +432,35 @@ export default function AssistantPage() {
             >
               <div>{m.content}</div>
               {m.role === 'assistant' && (
-                <div style={{ marginTop: 8, display: 'flex', gap: 6 }}>
+                <div style={{ marginTop: 8, display: 'flex', flexWrap: 'wrap', gap: 6 }}>
                   {speakingId === m.id ? (
-                    <button
-                      type="button"
-                      className="btn btn-danger btn-sm"
-                      style={{ padding: '4px 10px', fontSize: '0.76rem' }}
-                      onClick={stopSpeaking}
-                    >
-                      <Square size={12} />
-                      <span>{t('voiceStop')}</span>
-                    </button>
+                    <>
+                      <button
+                        type="button"
+                        className="btn btn-outline btn-sm"
+                        style={{ padding: '4px 10px', fontSize: '0.76rem' }}
+                        onClick={togglePause}
+                      >
+                        {isPaused ? <Play size={12} /> : <Pause size={12} />}
+                        <span>{isPaused ? (isHindiLike ? 'आगे सुनें' : 'Resume') : (isHindiLike ? 'विराम' : 'Pause')}</span>
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-danger btn-sm"
+                        style={{ padding: '4px 10px', fontSize: '0.76rem' }}
+                        onClick={stopSpeaking}
+                      >
+                        <Square size={12} />
+                        <span>{t('voiceStop')}</span>
+                      </button>
+                    </>
                   ) : (
                     <button
                       type="button"
                       className="btn btn-ghost btn-sm"
                       style={{ padding: '4px 10px', fontSize: '0.76rem', color: 'var(--color-primary)' }}
                       onClick={() => speakText(m.content, m.id)}
+                      disabled={muted}
                     >
                       <Volume2 size={13} />
                       <span>{t('voiceReadAloud')}</span>
@@ -338,9 +472,10 @@ export default function AssistantPage() {
                     style={{ padding: '4px 8px', fontSize: '0.76rem', color: 'var(--color-text-muted)' }}
                     onClick={() => speakText(m.content, m.id)}
                     title="Repeat answer"
+                    disabled={muted}
                   >
                     <RotateCcw size={12} />
-                    <span>{language === 'en' ? 'Repeat' : 'दोहराएं'}</span>
+                    <span>{isHindiLike ? 'दोहराएं' : 'Repeat'}</span>
                   </button>
                 </div>
               )}
@@ -363,9 +498,59 @@ export default function AssistantPage() {
             </div>
           )}
 
-          {error && <div className="alert alert-danger">{error}</div>}
+          {error && (
+            <div className="alert alert-danger" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+              <span>{error}</span>
+              <button type="button" className="btn btn-outline btn-sm" onClick={startVoiceInput}>
+                <RotateCcw size={13} />
+                <span>{isHindiLike ? 'दोबारा बोलें' : 'Retry Mic'}</span>
+              </button>
+            </div>
+          )}
           <div ref={endRef} />
         </div>
+
+        {(listening || interimText || transcriptPreview) && (
+          <div
+            style={{
+              padding: '8px 14px',
+              background: listening ? 'var(--color-danger-soft)' : 'var(--color-primary-soft)',
+              borderTop: '1px solid var(--color-border)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 10,
+              flexWrap: 'wrap',
+              fontSize: '0.85rem',
+            }}
+            aria-live="polite"
+          >
+            <span>
+              {listening ? (
+                <>
+                  <strong>{isHindiLike ? 'सुन रहे हैं...' : 'Listening...'}</strong>{' '}
+                  {interimText && <em>“{interimText}”</em>}
+                </>
+              ) : (
+                <>
+                  <strong>{isHindiLike ? 'आवाज़ से लिखा गया:' : 'Transcript ready (edit below before sending):'}</strong>{' '}
+                  {transcriptPreview}
+                </>
+              )}
+            </span>
+            {!listening && (
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                style={{ padding: '2px 8px', fontSize: '0.78rem' }}
+                onClick={startVoiceInput}
+              >
+                <RotateCcw size={12} />
+                <span>{isHindiLike ? 'फिर सुनें' : 'Re-record'}</span>
+              </button>
+            )}
+          </div>
+        )}
 
         <form
           className="chat-composer"
@@ -378,24 +563,30 @@ export default function AssistantPage() {
             type="button"
             className={`btn btn-sm ${listening ? 'btn-danger' : 'btn-secondary'}`}
             style={{
-              height: 44,
-              padding: '0 14px',
-              borderRadius: 12,
+              height: 48,
+              width: 48,
+              padding: 0,
+              borderRadius: 14,
               flexShrink: 0,
               boxShadow: listening ? '0 0 0 4px rgba(220,38,38,0.2)' : 'none',
             }}
             onClick={toggleVoiceInput}
             aria-label={listening ? t('voiceListening') : t('voiceListen')}
+            aria-pressed={listening}
             title={listening ? t('voiceListening') : t('voiceListen')}
           >
-            {listening ? <MicOff size={18} /> : <Mic size={18} />}
-            <span style={{ display: 'none' }}>{listening ? t('voiceListening') : t('voiceListen')}</span>
+            {listening ? <MicOff size={20} /> : <Mic size={20} />}
           </button>
 
+          <label htmlFor="assistant-chat-input" className="sr-only">
+            Ask a farming question
+          </label>
           <input
+            id="assistant-chat-input"
+            name="assistant_message"
             type="text"
             className="input"
-            style={{ flex: 1, minWidth: 0 }}
+            style={{ flex: 1, minWidth: 0, minHeight: 48 }}
             placeholder={listening ? t('voiceListening') : t('chatPlaceholder')}
             value={input}
             onChange={(e) => setInput(e.target.value)}
@@ -404,10 +595,11 @@ export default function AssistantPage() {
           <button
             type="submit"
             className="btn btn-primary"
-            style={{ height: 44, padding: '0 18px', flexShrink: 0 }}
+            style={{ height: 48, padding: '0 20px', flexShrink: 0 }}
             disabled={loading || !input.trim()}
+            aria-label={t('chatSend')}
           >
-            <Send size={17} />
+            <Send size={18} />
             <span className="sr-only">{t('chatSend')}</span>
           </button>
         </form>

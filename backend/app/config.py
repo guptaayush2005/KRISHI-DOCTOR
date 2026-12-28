@@ -104,6 +104,8 @@ SUPPORTED_LANGUAGES = [
     {"code": "kn", "name": "Kannada", "native_name": "ಕನ್ನಡ", "script": "Kannada"},
     {"code": "ml", "name": "Malayalam", "native_name": "മലയാളം", "script": "Malayalam"},
     {"code": "or", "name": "Odia", "native_name": "ଓଡ଼ିଆ", "script": "Odia"},
+    {"code": "as", "name": "Assamese", "native_name": "অসমীয়া", "script": "Bengali-Assamese"},
+    {"code": "ur", "name": "Urdu", "native_name": "اردو", "script": "Perso-Arabic"},
     {"code": "es", "name": "Spanish", "native_name": "Español", "script": "Latin"},
     {"code": "fr", "name": "French", "native_name": "Français", "script": "Latin"},
     {"code": "ar", "name": "Arabic", "native_name": "العربية", "script": "Arabic"},
