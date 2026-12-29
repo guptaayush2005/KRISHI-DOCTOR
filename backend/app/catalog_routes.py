@@ -44,20 +44,29 @@ def list_global_crops(
     search: Optional[str] = Query(None),
     db: Session = Depends(get_db),
 ):
+    # Merge real ONNX model class counts so Wave-2 & Wave-6A crops never display stale DB status/counts
+    prefix_map = _model_classes_by_prefix()
+
+    def _effective_status(crop_obj: CropCatalog) -> str:
+        pref = CATALOG_TO_MODEL_PREFIX.get(crop_obj.crop_key.lower())
+        if pref and pref in prefix_map and len(prefix_map[pref]["diseases"]) > 0:
+            return "trained"
+        return crop_obj.support_status
+
     all_crops = db.query(CropCatalog).all()
     counts = {
         "total": len(all_crops),
-        "trained": sum(1 for c in all_crops if c.support_status == "trained"),
-        "in_testing": sum(1 for c in all_crops if c.support_status == "in_testing"),
-        "coming_soon": sum(1 for c in all_crops if c.support_status == "coming_soon"),
+        "trained": sum(1 for c in all_crops if _effective_status(c) == "trained"),
+        "in_testing": sum(1 for c in all_crops if _effective_status(c) == "in_testing"),
+        "coming_soon": sum(1 for c in all_crops if _effective_status(c) == "coming_soon"),
     }
 
     q = db.query(CropCatalog)
     if category and category in CATEGORY_LABELS:
         q = q.filter(CropCatalog.category == category)
+    rows = q.order_by(CropCatalog.name_en.asc()).all()
     if status in {"trained", "in_testing", "coming_soon"}:
-        q = q.filter(CropCatalog.support_status == status)
-    rows = q.order_by(CropCatalog.support_status.desc(), CropCatalog.name_en.asc()).all()
+        rows = [c for c in rows if _effective_status(c) == status]
 
     # Pre-count linked diseases per crop
     links = db.query(CropDiseaseMap).all()
@@ -71,10 +80,7 @@ def list_global_crops(
 
     # Put trained first explicitly
     order_rank = {"trained": 0, "in_testing": 1, "coming_soon": 2}
-    rows.sort(key=lambda c: (order_rank.get(c.support_status, 9), c.name_en.lower()))
-
-    # Merge real ONNX model class counts so Wave-2 crops never display "0 trained classes"
-    prefix_map = _model_classes_by_prefix()
+    rows.sort(key=lambda c: (order_rank.get(_effective_status(c), 9), c.name_en.lower()))
 
     needle = (search or "").strip().lower()
     items = []
@@ -88,6 +94,7 @@ def list_global_crops(
             continue
         pref = CATALOG_TO_MODEL_PREFIX.get(c.crop_key.lower())
         onnx_count = len(prefix_map[pref]["all"]) if pref and pref in prefix_map else 0
+        eff_st = _effective_status(c)
         items.append({
             "crop_key": c.crop_key,
             "name_en": c.name_en,
@@ -95,7 +102,7 @@ def list_global_crops(
             "scientific_name": c.scientific_name,
             "category": c.category,
             "category_label": CATEGORY_LABELS.get(c.category, {"en": c.category, "hi": c.category}),
-            "support_status": c.support_status,
+            "support_status": eff_st,
             "region_tags": c.region_tags,
             "trained_classes_count": max(trained_counts.get(c.id, 0), onnx_count),
             "planned_diseases_count": planned_counts.get(c.id, 0),

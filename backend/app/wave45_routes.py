@@ -25,6 +25,10 @@ from .pest_inference import (
     is_pest_onnx_ready,
     predict_pest_image,
 )
+from .wave6a_inference import (
+    is_wave6a_onnx_ready,
+    predict_wave6a_image,
+)
 from .models import (
     ChatMessage,
     CropCatalog,
@@ -519,6 +523,26 @@ async def unified_ai_scan(
             "note": "Nutrient-deficiency model not loaded.",
         }
 
+    # 4. Live Wave 6A Field-Crops Classifier (Wheat, Sugarcane, Cotton, Groundnut — CC BY 4.0)
+    field_crops_block = None
+    if is_wave6a_onnx_ready():
+        wpred = predict_wave6a_image(img)
+        wpk = wpred.get("prediction_key")
+        wck = wpred.get("detected_crop_key")
+        wrep = build_base_report(wpk, use_lang) if wpred["status"] in {"healthy", "diseased"} and wpk in DISEASE_PROFILES else None
+        field_crops_block = {
+            "status": wpred["status"],
+            "model_version": wpred.get("model_version_tag"),
+            "crop_key": wck,
+            "crop_name": get_crop_name(wck, use_lang) if wck else None,
+            "prediction_key": wpk,
+            "disease_name": get_disease_name(wpk, use_lang) if wpred["status"] in {"healthy", "diseased"} else None,
+            "confidence_pct": wpred.get("confidence_pct", 0.0),
+            "top_alternatives": wpred.get("top_predictions", []),
+            "summary": wrep.get("summary") if wrep else None,
+            "prevention": wrep.get("prevention", []) if wrep else [],
+        }
+
     return {
         "status": status_val,
         "model_version": disease_ver,
@@ -526,6 +550,7 @@ async def unified_ai_scan(
             "disease": disease_ver,
             "pest": pest_block.get("model_version"),
             "nutrient": nutrient_block.get("model_version"),
+            "field_crops": field_crops_block.get("model_version") if field_crops_block else None,
         },
         "quality_flags": pred["quality_flags"],
         "crop": {
@@ -543,5 +568,6 @@ async def unified_ai_scan(
         },
         "pest": pest_block,
         "nutrient": nutrient_block,
+        "field_crops": field_crops_block,
         "disclaimer": get_disclaimer(use_lang),
     }

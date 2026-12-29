@@ -9,6 +9,7 @@ export default function UnifiedScannerPage() {
   const hi = language !== 'en';
   const [file, setFile] = useState(null);
   const [preview, setPreview] = useState('');
+  const [cropHint, setCropHint] = useState('');
   const [res, setRes] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -30,7 +31,13 @@ export default function UnifiedScannerPage() {
       const fd = new FormData();
       fd.append('file', file);
       fd.append('language', language);
-      setRes(await api.unifiedScan(fd));
+      if (cropHint) {
+        fd.append('crop_hint', cropHint);
+        const w6a = await api.wave6aScan(fd);
+        setRes({ ...w6a, _mode: 'wave6a' });
+      } else {
+        setRes(await api.unifiedScan(fd));
+      }
     } catch (e) {
       setError(e.message || 'Scan failed');
     } finally {
@@ -55,6 +62,18 @@ export default function UnifiedScannerPage() {
       </div>
 
       <div className="card" style={{ marginBottom: 20 }}>
+        <div style={{ marginBottom: 12 }}>
+          <label htmlFor="unified-crop-hint" style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: 6 }}>
+            {hi ? 'वैकल्पिक: मुख्य खेत फसल चुनें (Wave 6A सटीक जांच)' : 'Optional: Target Field Crop (Wave 6A Dedicated Scan)'}
+          </label>
+          <select id="unified-crop-hint" className="input" value={cropHint} onChange={(e) => { setCropHint(e.target.value); setRes(null); }}>
+            <option value="">{hi ? 'ऑटो (सभी मॉडल — v3.0 + कीट + पोषक + Wave 6A)' : 'Auto (All Models — v3.0 + Pest + Nutrient + Wave 6A)'}</option>
+            <option value="wheat">{hi ? 'गेहूं (Wheat)' : 'Wheat'}</option>
+            <option value="sugarcane">{hi ? 'गन्ना (Sugarcane)' : 'Sugarcane'}</option>
+            <option value="cotton">{hi ? 'कपास (Cotton)' : 'Cotton'}</option>
+            <option value="groundnut">{hi ? 'मूंगफली (Groundnut)' : 'Groundnut (Peanut)'}</option>
+          </select>
+        </div>
         <input type="file" accept="image/jpeg,image/png,image/webp" className="input" style={{ marginBottom: 12 }} onChange={(e) => handleFile(e.target.files?.[0])} />
         {preview && (
           <div className="preview-wrap" style={{ marginBottom: 14 }}>
@@ -80,6 +99,23 @@ export default function UnifiedScannerPage() {
                 </p>
               </div>
             </div>
+          ) : res._mode === 'wave6a' ? (
+            <div className="card">
+              <h2 style={{ margin: '0 0 8px', fontSize: '1.05rem', color: 'var(--color-primary)', display: 'flex', alignItems: 'center', gap: 6 }}>
+                <Leaf size={18} /> {res.crop_name} — {res.disease_name || res.status}
+              </h2>
+              <div style={{ fontSize: '0.92rem', marginBottom: 8 }}>
+                <strong>{hi ? 'भरोसा (Confidence):' : 'Confidence:'}</strong> {res.confidence_pct || 0}%{' '}
+                {res.model_version && <span className="badge badge-success" style={{ marginLeft: 6 }}>{res.model_version}</span>}
+              </div>
+              {res.report?.summary && <p style={{ margin: '0 0 8px', fontSize: '0.9rem' }}>{res.report.summary}</p>}
+              {Array.isArray(res.report?.prevention) && res.report.prevention.length > 0 && (
+                <ul style={{ margin: '0 0 10px', paddingLeft: 18, fontSize: '0.88rem' }}>
+                  {res.report.prevention.slice(0, 4).map((p, i) => <li key={i}>{p}</li>)}
+                </ul>
+              )}
+              <p style={{ margin: 0, fontSize: '0.8rem', color: 'var(--color-text-muted)' }}>{res.disclaimer}</p>
+            </div>
           ) : (
             <div className="grid-2">
               <div className="card">
@@ -92,6 +128,19 @@ export default function UnifiedScannerPage() {
                   <div style={{ marginTop: 6 }}><span className="badge badge-success">{res.model_version}</span></div>
                 </div>
               </div>
+
+              {res.field_crops && (
+                <div className="card">
+                  <h2 style={{ margin: '0 0 8px', fontSize: '1.02rem', color: 'var(--color-primary)', display: 'flex', alignItems: 'center', gap: 6 }}>
+                    <Leaf size={17} /> {hi ? 'मुख्य खेत फसलें (Wave 6A)' : 'Field Crops (Wave 6A)'}
+                  </h2>
+                  <div style={{ fontSize: '0.9rem' }}>
+                    <div><strong>{hi ? 'फसल:' : 'Crop:'}</strong> {res.field_crops.crop_name || '—'}</div>
+                    <div><strong>{hi ? 'स्थिति:' : 'Result:'}</strong> {res.field_crops.disease_name || res.field_crops.status} ({res.field_crops.confidence_pct || 0}%)</div>
+                    {res.field_crops.model_version && <div style={{ marginTop: 6 }}><span className="badge badge-success">{res.field_crops.model_version}</span></div>}
+                  </div>
+                </div>
+              )}
 
               <div className="card">
                 <h2 style={{ margin: '0 0 8px', fontSize: '1.02rem', color: 'var(--color-primary)', display: 'flex', alignItems: 'center', gap: 6 }}>

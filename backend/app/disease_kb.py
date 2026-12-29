@@ -1169,6 +1169,13 @@ CROP_NAMES.update(V3_CROP_NAMES)
 DISEASE_NAMES.update(V3_DISEASE_NAMES)
 DISEASE_PROFILES.update(V3_DISEASE_PROFILES)
 
+# Merge Wave 6A field-crop profiles (Wheat, Sugarcane, Cotton, Groundnut — CC BY 4.0)
+from .disease_kb_wave6a import WAVE6A_CROP_NAMES, WAVE6A_DISEASE_NAMES, WAVE6A_DISEASE_PROFILES
+
+CROP_NAMES.update(WAVE6A_CROP_NAMES)
+DISEASE_NAMES.update(WAVE6A_DISEASE_NAMES)
+DISEASE_PROFILES.update(WAVE6A_DISEASE_PROFILES)
+
 
 def get_crop_name(crop_key: str | None, lang: str) -> str:
     if not crop_key:

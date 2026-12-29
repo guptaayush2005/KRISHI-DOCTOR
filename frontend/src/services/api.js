@@ -523,4 +523,6 @@ export const api = {
   listNutrientScans: () => request('/api/nutrients/scans'),
   ragChat: (payload) => request('/api/assistant/rag', { method: 'POST', body: JSON.stringify(payload) }),
   unifiedScan: (formData) => request('/api/scan/unified', { method: 'POST', body: formData }),
+  wave6aModelStatus: () => request('/api/wave6a/model-status'),
+  wave6aScan: (formData) => request('/api/wave6a/scan', { method: 'POST', body: formData }),
 };

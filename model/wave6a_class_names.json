@@ -1,0 +1,23 @@
+[
+  "Cotton___Alternaria_leaf_spot",
+  "Cotton___Bacterial_blight",
+  "Cotton___Fusarium_wilt",
+  "Cotton___Verticillium_wilt",
+  "Cotton___healthy",
+  "Groundnut___Alternaria_leaf_spot",
+  "Groundnut___Leaf_spot",
+  "Groundnut___Rosette",
+  "Groundnut___Rust",
+  "Groundnut___healthy",
+  "Sugarcane___Brown_rust",
+  "Sugarcane___Brown_spot",
+  "Sugarcane___Grassy_shoot",
+  "Sugarcane___Pokkah_boeng",
+  "Sugarcane___Smut",
+  "Sugarcane___Viral_disease",
+  "Sugarcane___Yellow_leaf",
+  "Sugarcane___healthy",
+  "Wheat___Septoria",
+  "Wheat___Stripe_rust",
+  "Wheat___healthy"
+]

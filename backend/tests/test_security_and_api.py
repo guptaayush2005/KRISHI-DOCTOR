@@ -347,8 +347,8 @@ def test_crop_support_registry_distinguishes_four_capabilities():
     from app.models import CropCatalog
 
     with SessionLocal() as db:
-        if not db.query(CropCatalog).filter_by(crop_key="wheat").first():
-            db.add(CropCatalog(crop_key="wheat", name_en="Wheat", name_hi="गेहूँ", category="food_grain", support_status="coming_soon"))
+        if not db.query(CropCatalog).filter_by(crop_key="mustard").first():
+            db.add(CropCatalog(crop_key="mustard", name_en="Mustard", name_hi="सरसों", category="pulse_oilseed", support_status="coming_soon"))
         if not db.query(CropCatalog).filter_by(crop_key="tomato").first():
             db.add(CropCatalog(crop_key="tomato", name_en="Tomato", name_hi="टमाटर", category="vegetable", support_status="trained"))
         db.commit()
@@ -357,16 +357,16 @@ def test_crop_support_registry_distinguishes_four_capabilities():
     assert r_sum.status_code == 200
     assert "Chandauli" in r_sum.json()["pilot_region"]
 
-    r_wheat = client.get("/api/registry/crops/wheat")
-    assert r_wheat.status_code == 200
-    w = r_wheat.json()
-    assert w["capabilities"]["advisory_status"] == "ADVISORY ONLY"
-    assert w["capabilities"]["disease_ai_status"] == "NOT YET SUPPORTED"
-    assert w["capabilities"]["pest_ai_status"] == "EXPERIMENTAL"
-    assert w["capabilities"]["nutrient_ai_status"] == "EXPERIMENTAL"
-    assert w["is_priority_12"] is True
-    assert w["is_chandauli_pilot_crop"] is True
-    assert "verified AI image diagnosis" in (w["unsupported_message_hi"] or "")
+    r_must = client.get("/api/registry/crops/mustard")
+    assert r_must.status_code == 200
+    m = r_must.json()
+    assert m["capabilities"]["advisory_status"] == "ADVISORY ONLY"
+    assert m["capabilities"]["disease_ai_status"] == "NOT YET SUPPORTED"
+    assert m["capabilities"]["pest_ai_status"] == "EXPERIMENTAL"
+    assert m["capabilities"]["nutrient_ai_status"] == "EXPERIMENTAL"
+    assert m["is_priority_12"] is True
+    assert m["is_chandauli_pilot_crop"] is True
+    assert "verified AI image diagnosis" in (m["unsupported_message_hi"] or "")
 
     r_tom = client.get("/api/registry/crops/tomato")
     assert r_tom.status_code == 200
@@ -397,11 +397,49 @@ def test_crop_support_registry_distinguishes_four_capabilities():
     assert client.get("/api/registry/crops/peas").json()["is_chandauli_pilot_crop"] is True
 
 
-def test_all_three_onnx_model_artifacts_present():
+def test_all_four_onnx_model_artifacts_present():
     model_dir = config.PROJECT_ROOT / "model"
     assert (model_dir / "v3_effv2s_int8.onnx").is_file()
     assert (model_dir / "wave3_pests_int8.onnx").is_file()
     assert (model_dir / "wave4_nutrients_int8.onnx").is_file()
+    assert (model_dir / "wave6a_crops_int8.onnx").is_file()
     assert (model_dir / "v3_class_names.json").is_file()
     assert (model_dir / "wave3_pest_classes.json").is_file()
     assert (model_dir / "wave4_nutrient_classes.json").is_file()
+    assert (model_dir / "wave6a_class_names.json").is_file()
+    assert (model_dir / "wave6a_model_card.json").is_file()
+
+
+def test_wave6a_registry_and_catalog_dynamic_integration():
+    from app.database import SessionLocal
+    from app.models import CropCatalog
+
+    r_stat = client.get("/api/wave6a/model-status")
+    assert r_stat.status_code == 200
+    st = r_stat.json()
+    assert st["ready"] is True
+    assert st["num_classes"] == 21
+    assert st["crops"] == ["cotton", "groundnut", "sugarcane", "wheat"]
+
+    with SessionLocal() as db:
+        for k, en, hi, cat in (
+            ("wheat", "Wheat", "गेहूं", "food_grain"),
+            ("sugarcane", "Sugarcane", "गन्ना", "cash_crop"),
+            ("cotton", "Cotton", "कपास", "cash_crop"),
+            ("groundnut", "Groundnut (Peanut)", "मूंगफली", "pulse_oilseed"),
+        ):
+            if not db.query(CropCatalog).filter_by(crop_key=k).first():
+                db.add(CropCatalog(crop_key=k, name_en=en, name_hi=hi, category=cat, support_status="coming_soon"))
+        db.commit()
+
+    r_cat = client.get("/api/catalog/crops")
+    assert r_cat.status_code == 200
+    by_key = {c["crop_key"]: c for c in r_cat.json()["crops"]}
+    for k, exp_n in (("wheat", 3), ("sugarcane", 8), ("cotton", 5), ("groundnut", 5)):
+        assert by_key[k]["support_status"] == "trained"
+        assert by_key[k]["trained_classes_count"] == exp_n
+        reg = client.get(f"/api/registry/crops/{k}").json()
+        assert reg["capabilities"]["disease_ai_status"] == "PARTIALLY SUPPORTED"
+        assert reg["disease_model"]["model_version"] == "wave6a-effv2s-int8-21c"
+        assert reg["disease_model"]["val_accuracy_pct"] == 98.86
+        assert reg["disease_model"]["field_test_accuracy_pct"] is None

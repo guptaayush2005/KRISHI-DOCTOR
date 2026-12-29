@@ -29,6 +29,7 @@ RATE_LIMIT_RULES: list[tuple[str, bool, str, int, int]] = [
     ("/api/consultations/book", False, "book", 20, 60),
     ("/api/scan/unified", False, "scan_unified", 15, 60),
     ("/api/scan", False, "scan", 25, 60),
+    ("/api/wave6a/scan", False, "scan_wave6a", 20, 60),
     ("/api/pests/scan", False, "scan_pest", 20, 60),
     ("/api/nutrients/scan", False, "scan_nutrient", 20, 60),
     ("/api/assistant/rag", False, "rag", 20, 60),

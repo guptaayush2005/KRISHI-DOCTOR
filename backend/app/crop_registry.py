@@ -64,6 +64,10 @@ CATALOG_TO_MODEL_PREFIX = {
     "soybean": "Soybean",
     "strawberry": "Strawberry",
     "tomato": "Tomato",
+    "wheat": "Wheat",
+    "sugarcane": "Sugarcane",
+    "cotton": "Cotton",
+    "groundnut": "Groundnut",
 }
 
 VERIFICATION_DATE = "2026-12-28"
@@ -80,16 +84,46 @@ def _load_json(rel_path: str, default: Any):
 
 
 def _model_classes_by_prefix() -> dict[str, dict[str, Any]]:
-    classes: list[str] = _load_json("model/v3_class_names.json", [])
     grouped: dict[str, dict[str, Any]] = {}
-    for cls in classes:
-        prefix = cls.split("___", 1)[0] if "___" in cls else cls.split("_", 1)[0]
-        rec = grouped.setdefault(prefix, {"all": [], "diseases": [], "has_healthy": False})
-        rec["all"].append(cls)
-        if "healthy" in cls.lower():
-            rec["has_healthy"] = True
-        else:
-            rec["diseases"].append(cls)
+
+    def _add(classes: list[str], version_tag: str, model_file: str, val_pct: float | None, field_pct: float | None):
+        for cls in classes:
+            prefix = cls.split("___", 1)[0] if "___" in cls else cls.split("_", 1)[0]
+            rec = grouped.setdefault(
+                prefix,
+                {
+                    "all": [],
+                    "diseases": [],
+                    "has_healthy": False,
+                    "model_version": version_tag,
+                    "model_file": model_file,
+                    "val_accuracy_pct": val_pct,
+                    "field_test_accuracy_pct": field_pct,
+                },
+            )
+            if cls not in rec["all"]:
+                rec["all"].append(cls)
+            if "healthy" in cls.lower():
+                rec["has_healthy"] = True
+            elif cls not in rec["diseases"]:
+                rec["diseases"].append(cls)
+
+    v3_classes: list[str] = _load_json("model/v3_class_names.json", [])
+    _add(v3_classes, "v3.0-effv2s-int8-50c", "model/v3_effv2s_int8.onnx", 99.01, 68.22)
+
+    # Dynamically merge Wave 6A ONLY when real trained ONNX artifacts exist on disk
+    if (PROJECT_ROOT / "model" / "wave6a_crops_int8.onnx").is_file():
+        w6a_classes: list[str] = _load_json("model/wave6a_class_names.json", [])
+        if w6a_classes:
+            w6a_card = _load_json("model/wave6a_model_card.json", {})
+            w6a_val = (w6a_card.get("val") or {}).get("int8_top1_accuracy_pct") or (w6a_card.get("val") or {}).get("top1_accuracy_pct")
+            _add(
+                w6a_classes,
+                f"wave6a-effv2s-int8-{len(w6a_classes)}c",
+                "model/wave6a_crops_int8.onnx",
+                w6a_val,
+                None,
+            )
     return grouped
 
 
@@ -108,20 +142,23 @@ def build_crop_registry_entry(
     all_model_classes = model_info["all"] if model_info else []
     has_healthy = bool(model_info["has_healthy"]) if model_info else False
 
+    disease_model_val = model_info.get("val_accuracy_pct") if model_info else None
+    disease_model_field = model_info.get("field_test_accuracy_pct") if model_info else None
     if len(disease_classes) > 0:
         disease_ai_status = "PARTIALLY SUPPORTED"
+        disease_model_version = model_info.get("model_version", "v3.0-effv2s-int8-50c")
+        disease_model_file = model_info.get("model_file", "model/v3_effv2s_int8.onnx")
+        field_txt = f"PlantDoc field_test={disease_model_field}% (n=236)." if disease_model_field is not None else "External field_test pending."
         disease_note = (
-            f"v3.0 ONNX covers {len(disease_classes)} disease class(es)"
+            f"{disease_model_version} covers {len(disease_classes)} disease class(es)"
             + (" + healthy leaf." if has_healthy else " (no healthy-leaf class yet).")
-            + " Lab val=99.01%, PlantDoc field_test=68.22% (n=236)."
+            + f" Internal val={disease_model_val}%. {field_txt}"
         )
-        disease_model_version = "v3.0-effv2s-int8-50c"
-        disease_model_file = "model/v3_effv2s_int8.onnx"
     elif has_healthy:
         disease_ai_status = "EXPERIMENTAL"
-        disease_note = "Healthy-leaf class only in v3.0 ONNX — disease diagnosis is NOT yet trained for this crop."
-        disease_model_version = "v3.0-effv2s-int8-50c"
-        disease_model_file = "model/v3_effv2s_int8.onnx"
+        disease_model_version = model_info.get("model_version", "v3.0-effv2s-int8-50c")
+        disease_model_file = model_info.get("model_file", "model/v3_effv2s_int8.onnx")
+        disease_note = f"Healthy-leaf class only in {disease_model_version} — disease diagnosis is NOT yet trained for this crop."
     else:
         disease_ai_status = "NOT YET SUPPORTED"
         disease_note = UNSUPPORTED_CROP_MESSAGE_EN
@@ -150,8 +187,8 @@ def build_crop_registry_entry(
             "planned_diseases_count": planned_disease_count,
             "model_version": disease_model_version,
             "model_file": disease_model_file,
-            "val_accuracy_pct": 99.01 if disease_model_version else None,
-            "field_test_accuracy_pct": 68.22 if disease_model_version else None,
+            "val_accuracy_pct": disease_model_val if disease_model_version else None,
+            "field_test_accuracy_pct": disease_model_field if disease_model_version else None,
             "note": disease_note,
         },
         "pest_model": {
