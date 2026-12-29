@@ -19,6 +19,7 @@ import numpy as np
 from PIL import Image, ImageOps
 
 from .config import PROJECT_ROOT
+from .onnx_pool import get_ort_session
 
 WAVE6A_ONNX_PATH = Path(os.getenv("WAVE6A_ONNX_MODEL_PATH", str(PROJECT_ROOT / "model" / "wave6a_crops_int8.onnx")))
 WAVE6A_CLASSES_PATH = Path(os.getenv("WAVE6A_ONNX_CLASSES_PATH", str(PROJECT_ROOT / "model" / "wave6a_class_names.json")))
@@ -57,32 +58,25 @@ def get_wave6a_classes() -> list[str]:
 
 
 def load_wave6a_model():
-    global _session, _classes, _meta
-    if _session is not None and _classes:
-        return _session, _classes, _meta
-    with _lock:
-        if _session is not None and _classes:
-            return _session, _classes, _meta
-        import onnxruntime as ort  # type: ignore
-
-        if not is_wave6a_onnx_ready():
-            raise FileNotFoundError("Wave 6A ONNX artifacts not found.")
-        classes = json.loads(WAVE6A_CLASSES_PATH.read_text(encoding="utf-8"))
-        card = _read_card()
-        opts = ort.SessionOptions()
-        opts.intra_op_num_threads = int(os.getenv("KD_ONNX_THREADS", "2"))
-        opts.graph_optimization_level = ort.GraphOptimizationLevel.ORT_ENABLE_ALL
-        _session = ort.InferenceSession(str(WAVE6A_ONNX_PATH), sess_options=opts, providers=["CPUExecutionProvider"])
-        _classes = list(classes)
-        _meta = {
-            "version": f"wave6a-effv2s-int8-{len(classes)}c",
-            "temperature": float(card.get("temperature", 1.0) or 1.0),
-            "val_top1_pct": (card.get("val") or {}).get("top1_accuracy_pct"),
-            "int8_top1_pct": (card.get("val") or {}).get("int8_top1_accuracy_pct"),
-            "macro_f1_pct": (card.get("val") or {}).get("macro_f1_pct"),
-            "size_mb": round(WAVE6A_ONNX_PATH.stat().st_size / (1024 * 1024), 2),
-        }
-        return _session, _classes, _meta
+    global _classes, _meta
+    if not _classes:
+        with _lock:
+            if not _classes:
+                if not is_wave6a_onnx_ready():
+                    raise FileNotFoundError("Wave 6A ONNX artifacts not found.")
+                classes = json.loads(WAVE6A_CLASSES_PATH.read_text(encoding="utf-8"))
+                card = _read_card()
+                _classes = list(classes)
+                _meta = {
+                    "version": f"wave6a-effv2s-int8-{len(classes)}c",
+                    "temperature": float(card.get("temperature", 1.0) or 1.0),
+                    "val_top1_pct": (card.get("val") or {}).get("top1_accuracy_pct"),
+                    "int8_top1_pct": (card.get("val") or {}).get("int8_top1_accuracy_pct"),
+                    "macro_f1_pct": (card.get("val") or {}).get("macro_f1_pct"),
+                    "size_mb": round(WAVE6A_ONNX_PATH.stat().st_size / (1024 * 1024), 2),
+                }
+    sess = get_ort_session("wave6a", WAVE6A_ONNX_PATH)
+    return sess, _classes, _meta
 
 
 def _preprocess(img: Image.Image) -> np.ndarray:

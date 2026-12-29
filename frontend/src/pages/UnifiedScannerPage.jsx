@@ -34,9 +34,13 @@ export default function UnifiedScannerPage() {
       if (cropHint) {
         fd.append('crop_hint', cropHint);
         const w6aKeys = ['wheat', 'sugarcane', 'cotton', 'groundnut'];
+        const w6cKeys = ['jute', 'sunflower', 'black_gram', 'tea', 'coconut'];
         if (w6aKeys.includes(cropHint)) {
           const w6a = await api.wave6aScan(fd);
           setRes({ ...w6a, _mode: 'wave6' });
+        } else if (w6cKeys.includes(cropHint)) {
+          const w6c = await api.wave6cScan(fd);
+          setRes({ ...w6c, _mode: 'wave6' });
         } else {
           const w6b = await api.wave6bScan(fd);
           setRes({ ...w6b, _mode: 'wave6' });
@@ -70,7 +74,7 @@ export default function UnifiedScannerPage() {
       <div className="card" style={{ marginBottom: 20 }}>
         <div style={{ marginBottom: 12 }}>
           <label htmlFor="unified-crop-hint" style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: 6 }}>
-            {hi ? 'वैकल्पिक: फसल चुनें (Wave 6A खेत फसलें + Wave 6B 11 सब्ज़ियाँ)' : 'Optional: Target Crop (Wave 6A Field Crops + Wave 6B 11 Vegetables)'}
+            {hi ? 'वैकल्पिक: फसल चुनें (Wave 6A + 6B + 6C — 20 नई फसलें)' : 'Optional: Target Crop (Wave 6A + 6B + 6C — 20 Crops)'}
           </label>
           <select id="unified-crop-hint" className="input" value={cropHint} onChange={(e) => { setCropHint(e.target.value); setRes(null); }}>
             <option value="">{hi ? 'ऑटो (सभी लाइव AI मॉडल एक साथ)' : 'Auto (All Live AI Models)'}</option>
@@ -92,6 +96,13 @@ export default function UnifiedScannerPage() {
               <option value="ridge_gourd">{hi ? 'तोरई (Ridge Gourd)' : 'Ridge Gourd (Turai)'}</option>
               <option value="radish">{hi ? 'मूली (Radish)' : 'Radish'}</option>
               <option value="beans">{hi ? 'सेम / बीन्स (Beans)' : 'Common Beans'}</option>
+            </optgroup>
+            <optgroup label={hi ? 'Wave 6C — दलहन, तिलहन, चाय, नारियल, जूट' : 'Wave 6C — Pulses, Oilseeds & Plantation'}>
+              <option value="black_gram">{hi ? 'उड़द (Black Gram)' : 'Black Gram (Urad)'}</option>
+              <option value="sunflower">{hi ? 'सूरजमुखी (Sunflower)' : 'Sunflower'}</option>
+              <option value="jute">{hi ? 'जूट / पटसन (Jute)' : 'Jute'}</option>
+              <option value="tea">{hi ? 'चाय (Tea)' : 'Tea'}</option>
+              <option value="coconut">{hi ? 'नारियल (Coconut)' : 'Coconut'}</option>
             </optgroup>
           </select>
         </div>

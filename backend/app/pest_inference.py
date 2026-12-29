@@ -17,6 +17,7 @@ import numpy as np
 from PIL import Image, ImageOps
 
 from .config import PROJECT_ROOT
+from .onnx_pool import get_ort_session
 
 PEST_ONNX_PATH = Path(os.getenv("PEST_ONNX_MODEL_PATH", str(PROJECT_ROOT / "model" / "wave3_pests_int8.onnx")))
 PEST_CLASSES_PATH = Path(os.getenv("PEST_ONNX_CLASSES_PATH", str(PROJECT_ROOT / "model" / "wave3_pest_classes.json")))
@@ -37,23 +38,15 @@ def is_pest_onnx_ready() -> bool:
 
 
 def load_pest_model():
-    global _session, _classes
-    if _session is not None and _classes:
-        return _session, _classes
-    with _lock:
-        if _session is not None and _classes:
-            return _session, _classes
-        import onnxruntime as ort  # type: ignore
-
-        if not PEST_ONNX_PATH.is_file() or not PEST_CLASSES_PATH.is_file():
-            raise FileNotFoundError("Wave 3 pest ONNX artifacts not found.")
-        classes = json.loads(PEST_CLASSES_PATH.read_text(encoding="utf-8"))
-        opts = ort.SessionOptions()
-        opts.intra_op_num_threads = int(os.getenv("KD_ONNX_THREADS", "2"))
-        opts.graph_optimization_level = ort.GraphOptimizationLevel.ORT_ENABLE_ALL
-        _session = ort.InferenceSession(str(PEST_ONNX_PATH), sess_options=opts, providers=["CPUExecutionProvider"])
-        _classes = list(classes)
-        return _session, _classes
+    global _classes
+    if not _classes:
+        with _lock:
+            if not _classes:
+                if not PEST_ONNX_PATH.is_file() or not PEST_CLASSES_PATH.is_file():
+                    raise FileNotFoundError("Wave 3 pest ONNX artifacts not found.")
+                _classes = list(json.loads(PEST_CLASSES_PATH.read_text(encoding="utf-8")))
+    sess = get_ort_session("wave3_pests", PEST_ONNX_PATH)
+    return sess, _classes
 
 
 def _preprocess(img: Image.Image) -> np.ndarray:

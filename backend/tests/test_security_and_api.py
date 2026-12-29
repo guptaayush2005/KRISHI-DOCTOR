@@ -397,13 +397,14 @@ def test_crop_support_registry_distinguishes_four_capabilities():
     assert client.get("/api/registry/crops/peas").json()["is_chandauli_pilot_crop"] is True
 
 
-def test_all_five_onnx_model_artifacts_present():
+def test_all_six_onnx_model_artifacts_present():
     model_dir = config.PROJECT_ROOT / "model"
     assert (model_dir / "v3_effv2s_int8.onnx").is_file()
     assert (model_dir / "wave3_pests_int8.onnx").is_file()
     assert (model_dir / "wave4_nutrients_int8.onnx").is_file()
     assert (model_dir / "wave6a_crops_int8.onnx").is_file()
     assert (model_dir / "wave6b_veg_int8.onnx").is_file()
+    assert (model_dir / "wave6c_crops_int8.onnx").is_file()
     assert (model_dir / "v3_class_names.json").is_file()
     assert (model_dir / "wave3_pest_classes.json").is_file()
     assert (model_dir / "wave4_nutrient_classes.json").is_file()
@@ -411,6 +412,44 @@ def test_all_five_onnx_model_artifacts_present():
     assert (model_dir / "wave6a_model_card.json").is_file()
     assert (model_dir / "wave6b_class_names.json").is_file()
     assert (model_dir / "wave6b_model_card.json").is_file()
+    assert (model_dir / "wave6c_class_names.json").is_file()
+    assert (model_dir / "wave6c_model_card.json").is_file()
+
+
+def test_wave6c_registry_and_catalog_dynamic_integration():
+    from app.database import SessionLocal
+    from app.models import CropCatalog
+
+    r_stat = client.get("/api/wave6c/model-status")
+    assert r_stat.status_code == 200
+    st = r_stat.json()
+    assert st["ready"] is True
+    assert st["num_classes"] == 24
+    assert st["crops"] == ["black_gram", "coconut", "jute", "sunflower", "tea"]
+
+    with SessionLocal() as db:
+        for k, en, hi, cat in (
+            ("black_gram", "Black Gram (Urad)", "उड़द", "pulse_oilseed"),
+            ("coconut", "Coconut", "नारियल", "fruit"),
+            ("jute", "Jute", "जूट / पटसन", "cash_crop"),
+            ("sunflower", "Sunflower", "सूरजमुखी", "pulse_oilseed"),
+            ("tea", "Tea", "चाय", "cash_crop"),
+        ):
+            if not db.query(CropCatalog).filter_by(crop_key=k).first():
+                db.add(CropCatalog(crop_key=k, name_en=en, name_hi=hi, category=cat, support_status="coming_soon"))
+        db.commit()
+
+    r_cat = client.get("/api/catalog/crops")
+    assert r_cat.status_code == 200
+    by_key = {c["crop_key"]: c for c in r_cat.json()["crops"]}
+    for k, exp_n in (("black_gram", 5), ("coconut", 5), ("jute", 3), ("sunflower", 5), ("tea", 6)):
+        assert by_key[k]["support_status"] == "trained"
+        assert by_key[k]["trained_classes_count"] == exp_n
+        reg = client.get(f"/api/registry/crops/{k}").json()
+        assert reg["capabilities"]["disease_ai_status"] == "PARTIALLY SUPPORTED"
+        assert reg["disease_model"]["model_version"] == "wave6c-effv2s-int8-24c"
+        assert reg["disease_model"]["val_accuracy_pct"] == 97.26
+        assert reg["disease_model"]["field_test_accuracy_pct"] is None
 
 
 def test_wave6b_registry_and_catalog_dynamic_integration():
@@ -453,6 +492,26 @@ def test_wave6b_registry_and_catalog_dynamic_integration():
         assert reg["disease_model"]["model_version"] == "wave6b-effv2s-int8-40c"
         assert reg["disease_model"]["val_accuracy_pct"] == 92.96
         assert reg["disease_model"]["field_test_accuracy_pct"] is None
+
+
+def test_onnx_lru_pool_evicts_oldest_session():
+    from pathlib import Path
+    from app import onnx_pool
+
+    onnx_pool.clear_pool_for_tests()
+    old_max = onnx_pool.MAX_ORT_SESSIONS
+    try:
+        onnx_pool.MAX_ORT_SESSIONS = 2
+        onnx_pool.get_ort_session("m1", Path("m1.onnx"), factory=lambda p: {"id": p.name})
+        onnx_pool.get_ort_session("m2", Path("m2.onnx"), factory=lambda p: {"id": p.name})
+        onnx_pool.get_ort_session("m1", Path("m1.onnx"), factory=lambda p: {"id": p.name})  # touch m1
+        onnx_pool.get_ort_session("m3", Path("m3.onnx"), factory=lambda p: {"id": p.name})  # evicts m2
+        st = onnx_pool.pool_stats()
+        assert st["loaded_count"] == 2
+        assert st["loaded_keys"] == ["m1", "m3"]
+    finally:
+        onnx_pool.MAX_ORT_SESSIONS = old_max
+        onnx_pool.clear_pool_for_tests()
 
 
 def test_wave6a_registry_and_catalog_dynamic_integration():

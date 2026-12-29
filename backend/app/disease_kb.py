@@ -1183,6 +1183,13 @@ CROP_NAMES.update(WAVE6B_CROP_NAMES)
 DISEASE_NAMES.update(WAVE6B_DISEASE_NAMES)
 DISEASE_PROFILES.update(WAVE6B_DISEASE_PROFILES)
 
+# Merge Wave 6C commercial/oilseed/pulse/plantation profiles (Jute, Sunflower, Black Gram, Tea, Coconut)
+from .disease_kb_wave6c import WAVE6C_CROP_NAMES, WAVE6C_DISEASE_NAMES, WAVE6C_DISEASE_PROFILES
+
+CROP_NAMES.update(WAVE6C_CROP_NAMES)
+DISEASE_NAMES.update(WAVE6C_DISEASE_NAMES)
+DISEASE_PROFILES.update(WAVE6C_DISEASE_PROFILES)
+
 
 def get_crop_name(crop_key: str | None, lang: str) -> str:
     if not crop_key:
