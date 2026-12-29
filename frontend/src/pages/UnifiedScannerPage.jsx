@@ -33,8 +33,14 @@ export default function UnifiedScannerPage() {
       fd.append('language', language);
       if (cropHint) {
         fd.append('crop_hint', cropHint);
-        const w6a = await api.wave6aScan(fd);
-        setRes({ ...w6a, _mode: 'wave6a' });
+        const w6aKeys = ['wheat', 'sugarcane', 'cotton', 'groundnut'];
+        if (w6aKeys.includes(cropHint)) {
+          const w6a = await api.wave6aScan(fd);
+          setRes({ ...w6a, _mode: 'wave6' });
+        } else {
+          const w6b = await api.wave6bScan(fd);
+          setRes({ ...w6b, _mode: 'wave6' });
+        }
       } else {
         setRes(await api.unifiedScan(fd));
       }
@@ -64,14 +70,29 @@ export default function UnifiedScannerPage() {
       <div className="card" style={{ marginBottom: 20 }}>
         <div style={{ marginBottom: 12 }}>
           <label htmlFor="unified-crop-hint" style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: 6 }}>
-            {hi ? 'वैकल्पिक: मुख्य खेत फसल चुनें (Wave 6A सटीक जांच)' : 'Optional: Target Field Crop (Wave 6A Dedicated Scan)'}
+            {hi ? 'वैकल्पिक: फसल चुनें (Wave 6A खेत फसलें + Wave 6B 11 सब्ज़ियाँ)' : 'Optional: Target Crop (Wave 6A Field Crops + Wave 6B 11 Vegetables)'}
           </label>
           <select id="unified-crop-hint" className="input" value={cropHint} onChange={(e) => { setCropHint(e.target.value); setRes(null); }}>
-            <option value="">{hi ? 'ऑटो (सभी मॉडल — v3.0 + कीट + पोषक + Wave 6A)' : 'Auto (All Models — v3.0 + Pest + Nutrient + Wave 6A)'}</option>
-            <option value="wheat">{hi ? 'गेहूं (Wheat)' : 'Wheat'}</option>
-            <option value="sugarcane">{hi ? 'गन्ना (Sugarcane)' : 'Sugarcane'}</option>
-            <option value="cotton">{hi ? 'कपास (Cotton)' : 'Cotton'}</option>
-            <option value="groundnut">{hi ? 'मूंगफली (Groundnut)' : 'Groundnut (Peanut)'}</option>
+            <option value="">{hi ? 'ऑटो (सभी लाइव AI मॉडल एक साथ)' : 'Auto (All Live AI Models)'}</option>
+            <optgroup label={hi ? 'Wave 6A — मुख्य खेत फसलें' : 'Wave 6A — Field Crops'}>
+              <option value="wheat">{hi ? 'गेहूं (Wheat)' : 'Wheat'}</option>
+              <option value="sugarcane">{hi ? 'गन्ना (Sugarcane)' : 'Sugarcane'}</option>
+              <option value="cotton">{hi ? 'कपास (Cotton)' : 'Cotton'}</option>
+              <option value="groundnut">{hi ? 'मूंगफली (Groundnut)' : 'Groundnut (Peanut)'}</option>
+            </optgroup>
+            <optgroup label={hi ? 'Wave 6B — 11 प्रमुख सब्ज़ियाँ' : 'Wave 6B — 11 Vegetables'}>
+              <option value="brinjal">{hi ? 'बैंगन (Brinjal / Eggplant)' : 'Brinjal / Eggplant'}</option>
+              <option value="okra">{hi ? 'भिंडी (Okra)' : 'Okra (Bhindi)'}</option>
+              <option value="green_chilli">{hi ? 'हरी मिर्च (Green Chilli)' : 'Green Chilli'}</option>
+              <option value="cabbage">{hi ? 'पत्तागोभी (Cabbage)' : 'Cabbage'}</option>
+              <option value="cauliflower">{hi ? 'फूलगोभी (Cauliflower)' : 'Cauliflower'}</option>
+              <option value="cucumber">{hi ? 'खीरा (Cucumber)' : 'Cucumber'}</option>
+              <option value="bottle_gourd">{hi ? 'लौकी (Bottle Gourd)' : 'Bottle Gourd (Lauki)'}</option>
+              <option value="bitter_gourd">{hi ? 'करेला (Bitter Gourd)' : 'Bitter Gourd (Karela)'}</option>
+              <option value="ridge_gourd">{hi ? 'तोरई (Ridge Gourd)' : 'Ridge Gourd (Turai)'}</option>
+              <option value="radish">{hi ? 'मूली (Radish)' : 'Radish'}</option>
+              <option value="beans">{hi ? 'सेम / बीन्स (Beans)' : 'Common Beans'}</option>
+            </optgroup>
           </select>
         </div>
         <input type="file" accept="image/jpeg,image/png,image/webp" className="input" style={{ marginBottom: 12 }} onChange={(e) => handleFile(e.target.files?.[0])} />
@@ -99,7 +120,7 @@ export default function UnifiedScannerPage() {
                 </p>
               </div>
             </div>
-          ) : res._mode === 'wave6a' ? (
+          ) : res._mode === 'wave6' ? (
             <div className="card">
               <h2 style={{ margin: '0 0 8px', fontSize: '1.05rem', color: 'var(--color-primary)', display: 'flex', alignItems: 'center', gap: 6 }}>
                 <Leaf size={18} /> {res.crop_name} — {res.disease_name || res.status}
@@ -138,6 +159,19 @@ export default function UnifiedScannerPage() {
                     <div><strong>{hi ? 'फसल:' : 'Crop:'}</strong> {res.field_crops.crop_name || '—'}</div>
                     <div><strong>{hi ? 'स्थिति:' : 'Result:'}</strong> {res.field_crops.disease_name || res.field_crops.status} ({res.field_crops.confidence_pct || 0}%)</div>
                     {res.field_crops.model_version && <div style={{ marginTop: 6 }}><span className="badge badge-success">{res.field_crops.model_version}</span></div>}
+                  </div>
+                </div>
+              )}
+
+              {res.vegetables && (
+                <div className="card">
+                  <h2 style={{ margin: '0 0 8px', fontSize: '1.02rem', color: 'var(--color-primary)', display: 'flex', alignItems: 'center', gap: 6 }}>
+                    <Leaf size={17} /> {hi ? 'सब्ज़ियाँ (Wave 6B • 11 फसलें)' : 'Vegetables (Wave 6B • 11 crops)'}
+                  </h2>
+                  <div style={{ fontSize: '0.9rem' }}>
+                    <div><strong>{hi ? 'फसल:' : 'Crop:'}</strong> {res.vegetables.crop_name || '—'}</div>
+                    <div><strong>{hi ? 'स्थिति:' : 'Result:'}</strong> {res.vegetables.disease_name || res.vegetables.status} ({res.vegetables.confidence_pct || 0}%)</div>
+                    {res.vegetables.model_version && <div style={{ marginTop: 6 }}><span className="badge badge-success">{res.vegetables.model_version}</span></div>}
                   </div>
                 </div>
               )}

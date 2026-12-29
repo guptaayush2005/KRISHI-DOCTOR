@@ -397,17 +397,62 @@ def test_crop_support_registry_distinguishes_four_capabilities():
     assert client.get("/api/registry/crops/peas").json()["is_chandauli_pilot_crop"] is True
 
 
-def test_all_four_onnx_model_artifacts_present():
+def test_all_five_onnx_model_artifacts_present():
     model_dir = config.PROJECT_ROOT / "model"
     assert (model_dir / "v3_effv2s_int8.onnx").is_file()
     assert (model_dir / "wave3_pests_int8.onnx").is_file()
     assert (model_dir / "wave4_nutrients_int8.onnx").is_file()
     assert (model_dir / "wave6a_crops_int8.onnx").is_file()
+    assert (model_dir / "wave6b_veg_int8.onnx").is_file()
     assert (model_dir / "v3_class_names.json").is_file()
     assert (model_dir / "wave3_pest_classes.json").is_file()
     assert (model_dir / "wave4_nutrient_classes.json").is_file()
     assert (model_dir / "wave6a_class_names.json").is_file()
     assert (model_dir / "wave6a_model_card.json").is_file()
+    assert (model_dir / "wave6b_class_names.json").is_file()
+    assert (model_dir / "wave6b_model_card.json").is_file()
+
+
+def test_wave6b_registry_and_catalog_dynamic_integration():
+    from app.database import SessionLocal
+    from app.models import CropCatalog
+
+    r_stat = client.get("/api/wave6b/model-status")
+    assert r_stat.status_code == 200
+    st = r_stat.json()
+    assert st["ready"] is True
+    assert st["num_classes"] == 40
+    assert len(st["crops"]) == 11
+
+    with SessionLocal() as db:
+        for k, en, hi, cat in (
+            ("brinjal", "Brinjal / Eggplant", "बैंगन", "vegetable"),
+            ("okra", "Okra (Bhindi)", "भिंडी", "vegetable"),
+            ("green_chilli", "Green Chilli", "हरी मिर्च", "vegetable"),
+            ("cauliflower", "Cauliflower", "फूलगोभी", "vegetable"),
+            ("cabbage", "Cabbage", "पत्तागोभी", "vegetable"),
+            ("cucumber", "Cucumber", "खीरा", "vegetable"),
+            ("bottle_gourd", "Bottle Gourd (Lauki)", "लौकी", "vegetable"),
+            ("bitter_gourd", "Bitter Gourd (Karela)", "करेला", "vegetable"),
+            ("ridge_gourd", "Ridge Gourd (Turai)", "तोरई", "vegetable"),
+            ("radish", "Radish", "मूली", "vegetable"),
+            ("beans", "Common Beans", "सेम / बीन्स", "vegetable"),
+        ):
+            if not db.query(CropCatalog).filter_by(crop_key=k).first():
+                db.add(CropCatalog(crop_key=k, name_en=en, name_hi=hi, category=cat, support_status="coming_soon"))
+        db.commit()
+
+    r_cat = client.get("/api/catalog/crops")
+    assert r_cat.status_code == 200
+    by_key = {c["crop_key"]: c for c in r_cat.json()["crops"]}
+    for k, exp_n in (("brinjal", 5), ("okra", 3), ("green_chilli", 4), ("cauliflower", 3), ("cabbage", 4), ("cucumber", 4), ("beans", 3), ("radish", 3)):
+        assert by_key[k]["support_status"] == "trained"
+        assert by_key[k]["trained_classes_count"] == exp_n
+        reg = client.get(f"/api/registry/crops/{k}").json()
+        assert reg["capabilities"]["disease_ai_status"] == "PARTIALLY SUPPORTED"
+        assert reg["disease_model"]["model_version"] == "wave6b-effv2s-int8-40c"
+        assert reg["disease_model"]["val_accuracy_pct"] == 92.96
+        assert reg["disease_model"]["field_test_accuracy_pct"] is None
 
 
 def test_wave6a_registry_and_catalog_dynamic_integration():

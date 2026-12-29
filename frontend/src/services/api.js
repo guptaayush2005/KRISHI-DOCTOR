@@ -525,4 +525,6 @@ export const api = {
   unifiedScan: (formData) => request('/api/scan/unified', { method: 'POST', body: formData }),
   wave6aModelStatus: () => request('/api/wave6a/model-status'),
   wave6aScan: (formData) => request('/api/wave6a/scan', { method: 'POST', body: formData }),
+  wave6bModelStatus: () => request('/api/wave6b/model-status'),
+  wave6bScan: (formData) => request('/api/wave6b/scan', { method: 'POST', body: formData }),
 };

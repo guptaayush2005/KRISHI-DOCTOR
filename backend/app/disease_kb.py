@@ -1176,6 +1176,13 @@ CROP_NAMES.update(WAVE6A_CROP_NAMES)
 DISEASE_NAMES.update(WAVE6A_DISEASE_NAMES)
 DISEASE_PROFILES.update(WAVE6A_DISEASE_PROFILES)
 
+# Merge Wave 6B vegetable-crop profiles (11 Indian vegetables, 40 classes — VegHealth14 CC BY 4.0)
+from .disease_kb_wave6b import WAVE6B_CROP_NAMES, WAVE6B_DISEASE_NAMES, WAVE6B_DISEASE_PROFILES
+
+CROP_NAMES.update(WAVE6B_CROP_NAMES)
+DISEASE_NAMES.update(WAVE6B_DISEASE_NAMES)
+DISEASE_PROFILES.update(WAVE6B_DISEASE_PROFILES)
+
 
 def get_crop_name(crop_key: str | None, lang: str) -> str:
     if not crop_key:

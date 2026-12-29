@@ -29,6 +29,10 @@ from .wave6a_inference import (
     is_wave6a_onnx_ready,
     predict_wave6a_image,
 )
+from .wave6b_inference import (
+    is_wave6b_onnx_ready,
+    predict_wave6b_image,
+)
 from .models import (
     ChatMessage,
     CropCatalog,
@@ -543,6 +547,26 @@ async def unified_ai_scan(
             "prevention": wrep.get("prevention", []) if wrep else [],
         }
 
+    # 5. Live Wave 6B Vegetable-Crops Classifier (11 Indian Vegetables, 40 classes — VegHealth14 CC BY 4.0)
+    vegetables_block = None
+    if is_wave6b_onnx_ready():
+        vpred = predict_wave6b_image(img)
+        vpk = vpred.get("prediction_key")
+        vck = vpred.get("detected_crop_key")
+        vrep = build_base_report(vpk, use_lang) if vpred["status"] in {"healthy", "diseased"} and vpk in DISEASE_PROFILES else None
+        vegetables_block = {
+            "status": vpred["status"],
+            "model_version": vpred.get("model_version_tag"),
+            "crop_key": vck,
+            "crop_name": get_crop_name(vck, use_lang) if vck else None,
+            "prediction_key": vpk,
+            "disease_name": get_disease_name(vpk, use_lang) if vpred["status"] in {"healthy", "diseased"} else None,
+            "confidence_pct": vpred.get("confidence_pct", 0.0),
+            "top_alternatives": vpred.get("top_predictions", []),
+            "summary": vrep.get("summary") if vrep else None,
+            "prevention": vrep.get("prevention", []) if vrep else [],
+        }
+
     return {
         "status": status_val,
         "model_version": disease_ver,
@@ -551,6 +575,7 @@ async def unified_ai_scan(
             "pest": pest_block.get("model_version"),
             "nutrient": nutrient_block.get("model_version"),
             "field_crops": field_crops_block.get("model_version") if field_crops_block else None,
+            "vegetables": vegetables_block.get("model_version") if vegetables_block else None,
         },
         "quality_flags": pred["quality_flags"],
         "crop": {
@@ -569,5 +594,6 @@ async def unified_ai_scan(
         "pest": pest_block,
         "nutrient": nutrient_block,
         "field_crops": field_crops_block,
+        "vegetables": vegetables_block,
         "disclaimer": get_disclaimer(use_lang),
     }
