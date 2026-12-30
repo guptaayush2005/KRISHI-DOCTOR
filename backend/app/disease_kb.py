@@ -1239,6 +1239,13 @@ CROP_NAMES.update(WAVE6J_CROP_NAMES)
 DISEASE_NAMES.update(WAVE6J_DISEASE_NAMES)
 DISEASE_PROFILES.update(WAVE6J_DISEASE_PROFILES)
 
+# Merge Wave 6K profiles (Pearl Millet/Bajra, Black Pepper, Pear — CC BY 4.0)
+from .disease_kb_wave6k import WAVE6K_CROP_NAMES, WAVE6K_DISEASE_NAMES, WAVE6K_DISEASE_PROFILES
+
+CROP_NAMES.update(WAVE6K_CROP_NAMES)
+DISEASE_NAMES.update(WAVE6K_DISEASE_NAMES)
+DISEASE_PROFILES.update(WAVE6K_DISEASE_PROFILES)
+
 
 def get_crop_name(crop_key: str | None, lang: str) -> str:
     if not crop_key:

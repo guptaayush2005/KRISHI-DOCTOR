@@ -39,6 +39,7 @@ RATE_LIMIT_RULES: list[tuple[str, bool, str, int, int]] = [
     ("/api/wave6h/scan", False, "scan_wave6h", 20, 60),
     ("/api/wave6i/scan", False, "scan_wave6i", 20, 60),
     ("/api/wave6j/scan", False, "scan_wave6j", 20, 60),
+    ("/api/wave6k/scan", False, "scan_wave6k", 20, 60),
     ("/api/pests/scan", False, "scan_pest", 20, 60),
     ("/api/nutrients/scan", False, "scan_nutrient", 20, 60),
     ("/api/assistant/rag", False, "rag", 20, 60),

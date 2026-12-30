@@ -543,6 +543,8 @@ export const api = {
   wave6iScan: (formData) => request('/api/wave6i/scan', { method: 'POST', body: formData }),
   wave6jModelStatus: () => request('/api/wave6j/model-status'),
   wave6jScan: (formData) => request('/api/wave6j/scan', { method: 'POST', body: formData }),
+  wave6kModelStatus: () => request('/api/wave6k/model-status'),
+  wave6kScan: (formData) => request('/api/wave6k/scan', { method: 'POST', body: formData }),
 
   // Pan-India Startup Modules (Smart Spray Timing & Outbreak Alert Radar)
   sprayTiming: ({ location = '', state = '', lat = null, lon = null, lang = 'hi' } = {}) => {

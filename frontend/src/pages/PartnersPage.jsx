@@ -60,7 +60,7 @@ export default function PartnersPage() {
 
   const trainedCrops = metrics?.trained_crops ?? 59;
   const totalModels = metrics?.total_live_models ?? 13;
-  const totalClasses = metrics?.total_ai_classes ?? 227;
+  const totalClasses = metrics?.total_ai_classes ?? 242;
 
   return (
     <div className="container section">
