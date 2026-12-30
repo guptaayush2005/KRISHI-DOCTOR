@@ -36,6 +36,7 @@ export default function UnifiedScannerPage() {
         const w6aKeys = ['wheat', 'sugarcane', 'cotton', 'groundnut'];
         const w6cKeys = ['jute', 'sunflower', 'black_gram', 'tea', 'coconut'];
         const w6dKeys = ['turmeric', 'pineapple', 'onion', 'watermelon'];
+        const w6eKeys = ['spinach', 'mustard', 'coffee'];
         if (w6aKeys.includes(cropHint)) {
           const w6a = await api.wave6aScan(fd);
           setRes({ ...w6a, _mode: 'wave6' });
@@ -45,6 +46,9 @@ export default function UnifiedScannerPage() {
         } else if (w6dKeys.includes(cropHint)) {
           const w6d = await api.wave6dScan(fd);
           setRes({ ...w6d, _mode: 'wave6' });
+        } else if (w6eKeys.includes(cropHint)) {
+          const w6e = await api.wave6eScan(fd);
+          setRes({ ...w6e, _mode: 'wave6' });
         } else {
           const w6b = await api.wave6bScan(fd);
           setRes({ ...w6b, _mode: 'wave6' });
@@ -78,7 +82,7 @@ export default function UnifiedScannerPage() {
       <div className="card" style={{ marginBottom: 20 }}>
         <div style={{ marginBottom: 12 }}>
           <label htmlFor="unified-crop-hint" style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: 6 }}>
-            {hi ? 'वैकल्पिक: फसल चुनें (Wave 6A–6D — 24 नई फसलें)' : 'Optional: Target Crop (Wave 6A–6D — 24 Crops)'}
+            {hi ? 'वैकल्पिक: फसल चुनें (Wave 6A–6E — 27 नई फसलें)' : 'Optional: Target Crop (Wave 6A–6E — 27 Crops)'}
           </label>
           <select id="unified-crop-hint" className="input" value={cropHint} onChange={(e) => { setCropHint(e.target.value); setRes(null); }}>
             <option value="">{hi ? 'ऑटो (सभी लाइव AI मॉडल एक साथ)' : 'Auto (All Live AI Models)'}</option>
@@ -113,6 +117,11 @@ export default function UnifiedScannerPage() {
               <option value="turmeric">{hi ? 'हल्दी (Turmeric)' : 'Turmeric (Haldi)'}</option>
               <option value="watermelon">{hi ? 'तरबूज (Watermelon)' : 'Watermelon'}</option>
               <option value="pineapple">{hi ? 'अनानास (Pineapple)' : 'Pineapple'}</option>
+            </optgroup>
+            <optgroup label={hi ? 'Wave 6E — सरसों, पालक, कॉफ़ी' : 'Wave 6E — Mustard, Spinach & Coffee'}>
+              <option value="mustard">{hi ? 'सरसों (Mustard / Sarson)' : 'Mustard (Sarson)'}</option>
+              <option value="spinach">{hi ? 'पालक (Spinach / Palak)' : 'Spinach (Palak)'}</option>
+              <option value="coffee">{hi ? 'कॉफ़ी (Coffee)' : 'Coffee'}</option>
             </optgroup>
           </select>
         </div>

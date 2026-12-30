@@ -1,0 +1,307 @@
+{
+  "evaluated_at": "2026-12-30T07:08:36.838328+00:00",
+  "architecture": "efficientnet_v2_s",
+  "sources": [
+    "Spinach sy69db2nz5 Malabar",
+    "Mustard h64b58vtxc Flea Beetle",
+    "Coffee mfpxg4y65r Phytosanitary"
+  ],
+  "commercial_only": true,
+  "license": "CC BY 4.0",
+  "num_classes": 12,
+  "classes": [
+    "Coffee___Leaf_rust",
+    "Coffee___Leaf_spot",
+    "Coffee___healthy",
+    "Mustard___Flea_beetle_mild",
+    "Mustard___Flea_beetle_moderate",
+    "Mustard___Flea_beetle_severe",
+    "Mustard___healthy",
+    "Spinach___Anthracnose",
+    "Spinach___Bacterial_spot",
+    "Spinach___Downy_mildew",
+    "Spinach___Pest_damage",
+    "Spinach___healthy"
+  ],
+  "temperature": 1.2,
+  "val": {
+    "top1_accuracy_pct": 79.94,
+    "top3_accuracy_pct": 96.33,
+    "int8_top1_accuracy_pct": 78.39,
+    "int8_correct": 555,
+    "macro_precision_pct": 79.45,
+    "macro_recall_pct": 80.46,
+    "macro_f1_pct": 79.75,
+    "ece": 0.0377,
+    "num_images": 708,
+    "per_class": [
+      {
+        "class_key": "Coffee___Leaf_rust",
+        "support": 64,
+        "precision_pct": 100.0,
+        "recall_pct": 100.0,
+        "f1_pct": 100.0
+      },
+      {
+        "class_key": "Coffee___Leaf_spot",
+        "support": 64,
+        "precision_pct": 100.0,
+        "recall_pct": 100.0,
+        "f1_pct": 100.0
+      },
+      {
+        "class_key": "Coffee___healthy",
+        "support": 64,
+        "precision_pct": 100.0,
+        "recall_pct": 100.0,
+        "f1_pct": 100.0
+      },
+      {
+        "class_key": "Mustard___Flea_beetle_mild",
+        "support": 64,
+        "precision_pct": 65.8,
+        "recall_pct": 75.0,
+        "f1_pct": 70.1
+      },
+      {
+        "class_key": "Mustard___Flea_beetle_moderate",
+        "support": 64,
+        "precision_pct": 54.0,
+        "recall_pct": 42.2,
+        "f1_pct": 47.4
+      },
+      {
+        "class_key": "Mustard___Flea_beetle_severe",
+        "support": 64,
+        "precision_pct": 62.5,
+        "recall_pct": 70.3,
+        "f1_pct": 66.2
+      },
+      {
+        "class_key": "Mustard___healthy",
+        "support": 64,
+        "precision_pct": 88.5,
+        "recall_pct": 84.4,
+        "f1_pct": 86.4
+      },
+      {
+        "class_key": "Spinach___Anthracnose",
+        "support": 20,
+        "precision_pct": 72.0,
+        "recall_pct": 90.0,
+        "f1_pct": 80.0
+      },
+      {
+        "class_key": "Spinach___Bacterial_spot",
+        "support": 64,
+        "precision_pct": 76.2,
+        "recall_pct": 75.0,
+        "f1_pct": 75.6
+      },
+      {
+        "class_key": "Spinach___Downy_mildew",
+        "support": 48,
+        "precision_pct": 80.4,
+        "recall_pct": 77.1,
+        "f1_pct": 78.7
+      },
+      {
+        "class_key": "Spinach___Pest_damage",
+        "support": 64,
+        "precision_pct": 77.0,
+        "recall_pct": 73.4,
+        "f1_pct": 75.2
+      },
+      {
+        "class_key": "Spinach___healthy",
+        "support": 64,
+        "precision_pct": 76.9,
+        "recall_pct": 78.1,
+        "f1_pct": 77.5
+      }
+    ],
+    "confusion_matrix": [
+      [
+        64,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        64,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        64,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        48,
+        6,
+        3,
+        7,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        13,
+        27,
+        24,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        2,
+        17,
+        45,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        10,
+        0,
+        0,
+        54,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        18,
+        0,
+        0,
+        1,
+        1
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        2,
+        48,
+        2,
+        5,
+        7
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        2,
+        2,
+        37,
+        3,
+        4
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        10,
+        3,
+        47,
+        3
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        2,
+        3,
+        4,
+        5,
+        50
+      ]
+    ]
+  },
+  "field_test": null,
+  "promotion_gate": {
+    "passed": false,
+    "reasons": [
+      "No independent external smartphone field_test split evaluated yet (internal MD5-deduped val verified)."
+    ]
+  },
+  "artifacts": {
+    "fp32_mb": 76.88,
+    "int8_mb": 23.27,
+    "quantization_scheme": "dynamic QUInt8 per-tensor excluding first 8 and last 4 Conv nodes (CAND_A)",
+    "int8_cpu_ms_per_image": 80.1
+  }
+}
