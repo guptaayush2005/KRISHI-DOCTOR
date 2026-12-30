@@ -7,19 +7,13 @@ Never fabricates fake shops or fake phone numbers.
 import logging
 import math
 import re
-import sys
 from typing import Optional
 from urllib.parse import quote_plus
 
 import requests
 from fastapi import APIRouter, HTTPException, Query
 
-from .config import PROJECT_ROOT
-
-if str(PROJECT_ROOT) not in sys.path:
-    sys.path.insert(0, str(PROJECT_ROOT))
-
-import weather_service  # noqa: E402
+from .phase3_services import _resolve_location_cached
 
 logger = logging.getLogger("krishi_doctor.stores")
 router = APIRouter()
@@ -119,12 +113,15 @@ def find_nearby_stores(
         query = (location or "").strip()
         if not query:
             raise HTTPException(status_code=400, detail="Please enter your village/city/district or share GPS location.")
-        loc = weather_service.get_location(query)
-        if not loc:
+        try:
+            loc = _resolve_location_cached(query)
+        except LookupError:
             raise HTTPException(status_code=404, detail="Location not found. Try a nearby district or city name.")
+        except Exception:
+            raise HTTPException(status_code=503, detail="Location lookup is temporarily busy. Please try again.")
         lat = float(loc["latitude"])
         lon = float(loc["longitude"])
-        resolved_label = ", ".join(p for p in [loc.get("name"), loc.get("admin1")] if p)
+        resolved_label = ", ".join(p for p in [loc.get("name"), loc.get("state") or loc.get("admin1")] if p)
     else:
         resolved_label = f"{round(lat, 3)}, {round(lon, 3)}"
 

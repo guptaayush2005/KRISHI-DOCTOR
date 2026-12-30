@@ -623,10 +623,10 @@ def get_weather_info(
         )
     except HTTPException:
         raise
-    except Exception as exc:
+    except Exception:
         raise HTTPException(
-            status_code=status.HTTP_502_BAD_GATEWAY,
-            detail=f"Weather service error: {exc}",
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Weather service is temporarily busy. Please try again in a few seconds.",
         )
 
 

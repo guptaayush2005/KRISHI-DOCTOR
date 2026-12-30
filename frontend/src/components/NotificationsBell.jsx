@@ -126,7 +126,8 @@ export default function NotificationsBell() {
               display: 'flex',
               alignItems: 'flex-start',
               justifyContent: 'flex-end',
-              padding: 'calc(var(--nav-height) + 8px) 12px 16px',
+              padding: 'calc(var(--nav-height) + env(safe-area-inset-top, 0px) + 8px) 12px 16px',
+              boxSizing: 'border-box',
             }}
           >
             <div
@@ -134,14 +135,15 @@ export default function NotificationsBell() {
               aria-label="Notifications"
               onClick={(e) => e.stopPropagation()}
               style={{
-                width: '100%',
-                maxWidth: 400,
+                width: 'min(400px, calc(100vw - 24px))',
+                minWidth: 'min(280px, calc(100vw - 24px))',
                 maxHeight: '72vh',
                 overflowY: 'auto',
                 background: '#fff',
                 border: '1px solid var(--color-border)',
                 borderRadius: 18,
                 padding: 16,
+                boxSizing: 'border-box',
                 boxShadow: '0 20px 50px rgba(20, 83, 45, 0.22)',
               }}
             >
