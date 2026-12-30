@@ -38,6 +38,8 @@ const LiveConsultPage = lazy(() => import('./pages/LiveConsultPage'));
 const ChatRoomPage = lazy(() => import('./pages/ChatRoomPage'));
 const GovtHelpCenterPage = lazy(() => import('./pages/GovtHelpCenterPage'));
 const MandiAndSchemesPage = lazy(() => import('./pages/MandiAndSchemesPage'));
+const RadarAndSprayPage = lazy(() => import('./pages/RadarAndSprayPage'));
+const PartnersPage = lazy(() => import('./pages/PartnersPage'));
 const AboutPage = lazy(() => import('./pages/InfoPages').then((m) => ({ default: m.AboutPage })));
 const ContactPage = lazy(() => import('./pages/InfoPages').then((m) => ({ default: m.ContactPage })));
 const PrivacyPage = lazy(() => import('./pages/InfoPages').then((m) => ({ default: m.PrivacyPage })));
@@ -112,6 +114,8 @@ export default function App() {
                 <Route path="/chat/:id" element={<ChatRoomPage />} />
                 <Route path="/sahayata-kendra" element={<GovtHelpCenterPage />} />
                 <Route path="/mandi" element={<MandiAndSchemesPage />} />
+                <Route path="/radar" element={<RadarAndSprayPage />} />
+                <Route path="/partners" element={<PartnersPage />} />
                 <Route path="/schemes" element={<SchemesPage />} />
                 <Route path="/community" element={<CommunityPage />} />
                 <Route path="/results/:id" element={<ResultPage />} />

@@ -41,6 +41,8 @@ export default function Footer() {
               <li><Link to="/">{t('navHome')}</Link></li>
               <li><Link to="/scan">{t('navScan')}</Link></li>
               <li><Link to="/mandi">Live Mandi Rates &amp; New Schemes</Link></li>
+              <li><Link to="/radar">Outbreak Alert Radar &amp; Spray Timing</Link></li>
+              <li><Link to="/partners">FPO &amp; B2B Partners (Pan-India)</Link></li>
               <li><Link to="/nearby-stores">Nearby Seed &amp; Fertilizer Stores</Link></li>
               <li><Link to="/crops">Global Crop Directory</Link></li>
               <li><Link to="/fruits-veg">Fruits &amp; Vegetables Hub</Link></li>

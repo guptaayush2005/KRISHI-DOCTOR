@@ -462,6 +462,57 @@ def test_wave6j_registry_and_catalog_dynamic_integration():
     assert len(tr["live_models"]) == 13
 
 
+def test_pan_india_spray_timing_and_outbreak_radar(monkeypatch):
+    from app import pan_india_routes
+    from app.database import SessionLocal
+    from app.models import Scan
+
+    # 1. All 28 states + 8 UTs = 36
+    rs = client.get("/api/meta/states")
+    assert rs.status_code == 200
+    assert rs.json()["count"] == 36
+
+    # 2. Smart Spray Timing logic (mocked weather to avoid network flakiness)
+    def fake_forecast(location=None, lat=None, lon=None, lang="hi"):
+        return {
+            "location": {"name": location or "Indore", "state": "Madhya Pradesh"},
+            "source": "mock-weather",
+            "current": {"temperature": 28, "humidity": 65},
+            "forecast": [
+                {"date": "2026-12-31", "description": "Rain", "temp_max": 26, "temp_min": 18, "rain_probability": 80, "rain_mm": 6.5, "wind_max_kmh": 12},
+                {"date": "2027-01-01", "description": "Clear", "temp_max": 27, "temp_min": 15, "rain_probability": 10, "rain_mm": 0.0, "wind_max_kmh": 8},
+                {"date": "2027-01-02", "description": "Windy", "temp_max": 29, "temp_min": 16, "rain_probability": 5, "rain_mm": 0.0, "wind_max_kmh": 24},
+            ],
+        }
+
+    monkeypatch.setattr(pan_india_routes, "fetch_5day_forecast", fake_forecast)
+    rsp = client.get("/api/spray-timing?location=Indore&state=Madhya+Pradesh&lang=en")
+    assert rsp.status_code == 200
+    sp = rsp.json()
+    assert sp["today"]["status"] == "avoid_rain"
+    assert sp["best_next_window"]["date"] == "2027-01-01"
+    assert sp["days"][2]["status"] == "avoid_wind"
+
+    # 3. Outbreak Alert Radar aggregates real DB scans only (zero fabricated alerts)
+    with SessionLocal() as db:
+        db.add(Scan(image_filename="radar1.jpg", crop_key="tomato", crop_name="Tomato", prediction_key="Tomato_Late_blight", disease_name="Late Blight", status="diseased", location_name="Pune, Maharashtra"))
+        db.add(Scan(image_filename="radar2.jpg", crop_key="tomato", crop_name="Tomato", prediction_key="Tomato_Late_blight", disease_name="Late Blight", status="diseased", location_name="Pune, Maharashtra"))
+        db.commit()
+
+    rr = client.get("/api/outbreak-radar?state=Maharashtra&district=Pune&days=14&lang=en")
+    assert rr.status_code == 200
+    rd = rr.json()
+    assert rd["scope"] == "pan_india"
+    assert rd["summary"]["regional_cases"] >= 2
+    assert rd["regional_alerts"][0]["alert_level"] in {"watch", "high"}
+
+    # Empty district returns honest 0 (never fake alerts)
+    rr_empty = client.get("/api/outbreak-radar?district=ZZZNoSuchDistrict999&days=14&lang=en")
+    assert rr_empty.status_code == 200
+    assert rr_empty.json()["summary"]["regional_cases"] == 0
+    assert rr_empty.json()["summary"]["overall_level"] == "none"
+
+
 def test_wave6i_registry_and_catalog_dynamic_integration():
     from app.database import SessionLocal
     from app.models import CropCatalog

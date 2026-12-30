@@ -47,6 +47,8 @@ export default function Navbar() {
     { to: '/sahayata-kendra', label: hi ? 'योजनाएं' : 'Schemes', icon: Landmark },
     { to: '/nearby-stores', label: hi ? 'बीज-खाद' : 'Stores', icon: MapPin },
     { to: '/advisory', label: hi ? 'सलाह' : 'Advisory', icon: CloudSun },
+    { to: '/radar', label: hi ? 'रडार' : 'Radar', icon: MapPin },
+    { to: '/partners', label: hi ? 'FPO' : 'Partners', icon: Landmark },
     { to: '/community', label: hi ? 'समुदाय' : 'Community', icon: Users },
     { to: '/live-experts', label: hi ? 'विशेषज्ञ' : 'Experts', icon: Users },
     { to: '/assistant', label: hi ? 'AI डॉक्टर' : 'AI', icon: MessageSquare },

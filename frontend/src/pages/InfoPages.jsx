@@ -26,9 +26,9 @@ export function AboutPage() {
           </div>
           <div style={{ background: 'var(--color-bg)', padding: 18, borderRadius: 14 }}>
             <Globe2 size={24} color="var(--color-primary)" />
-            <h3 style={{ margin: '10px 0 6px', color: 'var(--color-primary)' }}>15 Languages (RTL Ready)</h3>
+            <h3 style={{ margin: '10px 0 6px', color: 'var(--color-primary)' }}>17 Languages (RTL Ready)</h3>
             <p style={{ margin: 0, fontSize: '0.9rem', color: 'var(--color-text-secondary)' }}>
-              Accessible across 12 Indian languages (Hindi, English, Bhojpuri, Punjabi, Marathi, Gujarati, Bengali, Tamil, Telugu, Kannada, Malayalam, Odia) plus Spanish, French, and Arabic with RTL support.
+              Accessible across 14 Indian languages (Hindi, English, Bhojpuri, Punjabi, Marathi, Gujarati, Bengali, Tamil, Telugu, Kannada, Malayalam, Odia, Assamese & Urdu RTL) plus Spanish, French, and Arabic RTL.
             </p>
           </div>
           <div style={{ background: 'var(--color-bg)', padding: 18, borderRadius: 14 }}>
