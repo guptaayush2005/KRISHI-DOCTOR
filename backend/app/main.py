@@ -70,6 +70,7 @@ from .wave45_seed import ensure_wave45_seed
 from .wave6a_routes import router as wave6a_router
 from .wave6b_routes import router as wave6b_router
 from .wave6c_routes import router as wave6c_router
+from .wave6d_routes import router as wave6d_router
 from .paid_consult_routes import get_or_create_commission, router as paid_consult_router
 from .phase3_routes import router as phase3_router
 from .phase3_services import build_leaf_intelligence
@@ -222,6 +223,7 @@ app.include_router(wave45_router)
 app.include_router(wave6a_router)
 app.include_router(wave6b_router)
 app.include_router(wave6c_router)
+app.include_router(wave6d_router)
 
 
 UPLOAD_DIR.mkdir(parents=True, exist_ok=True)

@@ -84,6 +84,10 @@ CATALOG_TO_MODEL_PREFIX = {
     "black_gram": "Black_gram",
     "tea": "Tea",
     "coconut": "Coconut",
+    "turmeric": "Turmeric",
+    "pineapple": "Pineapple",
+    "onion": "Onion",
+    "watermelon": "Watermelon",
 }
 
 VERIFICATION_DATE = "2026-12-28"
@@ -119,7 +123,8 @@ def _model_classes_by_prefix() -> dict[str, dict[str, Any]]:
             )
             if cls not in rec["all"]:
                 rec["all"].append(cls)
-            if "healthy" in cls.lower():
+            low_cls = cls.lower()
+            if "healthy" in low_cls and "unhealthy" not in low_cls:
                 rec["has_healthy"] = True
             elif cls not in rec["diseases"]:
                 rec["diseases"].append(cls)
@@ -166,6 +171,20 @@ def _model_classes_by_prefix() -> dict[str, dict[str, Any]]:
                 f"wave6c-effv2s-int8-{len(w6c_classes)}c",
                 "model/wave6c_crops_int8.onnx",
                 w6c_val,
+                None,
+            )
+
+    # Dynamically merge Wave 6D ONLY when real trained ONNX artifacts exist on disk
+    if (PROJECT_ROOT / "model" / "wave6d_crops_int8.onnx").is_file():
+        w6d_classes: list[str] = _load_json("model/wave6d_class_names.json", [])
+        if w6d_classes:
+            w6d_card = _load_json("model/wave6d_model_card.json", {})
+            w6d_val = (w6d_card.get("val") or {}).get("int8_top1_accuracy_pct") or (w6d_card.get("val") or {}).get("top1_accuracy_pct")
+            _add(
+                w6d_classes,
+                f"wave6d-effv2s-int8-{len(w6d_classes)}c",
+                "model/wave6d_crops_int8.onnx",
+                w6d_val,
                 None,
             )
     return grouped

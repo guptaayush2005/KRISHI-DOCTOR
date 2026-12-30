@@ -1,0 +1,308 @@
+{
+  "evaluated_at": "2026-12-30T05:04:59.470358+00:00",
+  "architecture": "efficientnet_v2_s",
+  "sources": [
+    "Turmeric jtttfbx342 Original",
+    "Pineapple tv7zfd6yzz Leaves",
+    "Onion 42bcyncfhy Leaves",
+    "Watermelon ntzym554jp Original"
+  ],
+  "commercial_only": true,
+  "license": "CC BY 4.0",
+  "num_classes": 12,
+  "classes": [
+    "Onion___Unhealthy_leaf",
+    "Onion___healthy",
+    "Pineapple___Leaf_spot",
+    "Pineapple___healthy",
+    "Turmeric___Aphids_disease",
+    "Turmeric___Blotch",
+    "Turmeric___Leaf_spot",
+    "Turmeric___healthy",
+    "Watermelon___Anthracnose",
+    "Watermelon___Downy_mildew",
+    "Watermelon___Mosaic_virus",
+    "Watermelon___healthy"
+  ],
+  "temperature": 0.6,
+  "val": {
+    "top1_accuracy_pct": 99.68,
+    "top3_accuracy_pct": 100.0,
+    "int8_top1_accuracy_pct": 99.52,
+    "int8_correct": 627,
+    "macro_precision_pct": 99.68,
+    "macro_recall_pct": 99.68,
+    "macro_f1_pct": 99.68,
+    "ece": 0.0038,
+    "num_images": 630,
+    "per_class": [
+      {
+        "class_key": "Onion___Unhealthy_leaf",
+        "support": 64,
+        "precision_pct": 100.0,
+        "recall_pct": 98.4,
+        "f1_pct": 99.2
+      },
+      {
+        "class_key": "Onion___healthy",
+        "support": 64,
+        "precision_pct": 98.5,
+        "recall_pct": 100.0,
+        "f1_pct": 99.2
+      },
+      {
+        "class_key": "Pineapple___Leaf_spot",
+        "support": 64,
+        "precision_pct": 100.0,
+        "recall_pct": 100.0,
+        "f1_pct": 100.0
+      },
+      {
+        "class_key": "Pineapple___healthy",
+        "support": 64,
+        "precision_pct": 100.0,
+        "recall_pct": 100.0,
+        "f1_pct": 100.0
+      },
+      {
+        "class_key": "Turmeric___Aphids_disease",
+        "support": 44,
+        "precision_pct": 100.0,
+        "recall_pct": 97.7,
+        "f1_pct": 98.9
+      },
+      {
+        "class_key": "Turmeric___Blotch",
+        "support": 48,
+        "precision_pct": 100.0,
+        "recall_pct": 100.0,
+        "f1_pct": 100.0
+      },
+      {
+        "class_key": "Turmeric___Leaf_spot",
+        "support": 39,
+        "precision_pct": 100.0,
+        "recall_pct": 100.0,
+        "f1_pct": 100.0
+      },
+      {
+        "class_key": "Turmeric___healthy",
+        "support": 43,
+        "precision_pct": 97.7,
+        "recall_pct": 100.0,
+        "f1_pct": 98.9
+      },
+      {
+        "class_key": "Watermelon___Anthracnose",
+        "support": 31,
+        "precision_pct": 100.0,
+        "recall_pct": 100.0,
+        "f1_pct": 100.0
+      },
+      {
+        "class_key": "Watermelon___Downy_mildew",
+        "support": 64,
+        "precision_pct": 100.0,
+        "recall_pct": 100.0,
+        "f1_pct": 100.0
+      },
+      {
+        "class_key": "Watermelon___Mosaic_virus",
+        "support": 64,
+        "precision_pct": 100.0,
+        "recall_pct": 100.0,
+        "f1_pct": 100.0
+      },
+      {
+        "class_key": "Watermelon___healthy",
+        "support": 41,
+        "precision_pct": 100.0,
+        "recall_pct": 100.0,
+        "f1_pct": 100.0
+      }
+    ],
+    "confusion_matrix": [
+      [
+        63,
+        1,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        64,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        64,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        64,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        43,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        48,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        39,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        43,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        31,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        64,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        64,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        41
+      ]
+    ]
+  },
+  "field_test": null,
+  "promotion_gate": {
+    "passed": false,
+    "reasons": [
+      "No independent external smartphone field_test split evaluated yet (internal MD5-deduped val verified)."
+    ]
+  },
+  "artifacts": {
+    "fp32_mb": 76.88,
+    "int8_mb": 23.27,
+    "quantization_scheme": "dynamic QUInt8 per-tensor excluding first 8 and last 4 Conv nodes (CAND_A)",
+    "int8_cpu_ms_per_image": 80.6
+  }
+}

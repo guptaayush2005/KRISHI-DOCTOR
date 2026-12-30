@@ -1190,6 +1190,13 @@ CROP_NAMES.update(WAVE6C_CROP_NAMES)
 DISEASE_NAMES.update(WAVE6C_DISEASE_NAMES)
 DISEASE_PROFILES.update(WAVE6C_DISEASE_PROFILES)
 
+# Merge Wave 6D profiles (Turmeric, Pineapple, Onion, Watermelon — CC BY 4.0)
+from .disease_kb_wave6d import WAVE6D_CROP_NAMES, WAVE6D_DISEASE_NAMES, WAVE6D_DISEASE_PROFILES
+
+CROP_NAMES.update(WAVE6D_CROP_NAMES)
+DISEASE_NAMES.update(WAVE6D_DISEASE_NAMES)
+DISEASE_PROFILES.update(WAVE6D_DISEASE_PROFILES)
+
 
 def get_crop_name(crop_key: str | None, lang: str) -> str:
     if not crop_key:
