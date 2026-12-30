@@ -1,0 +1,190 @@
+"""Wave 6F ONNX Runtime classifier (Sesame, Sorghum — CC BY 4.0 INT8, LRU Pool)."""
+
+from __future__ import annotations
+
+import json
+import os
+import threading
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+from PIL import Image, ImageOps
+
+from .config import PROJECT_ROOT
+from .onnx_pool import get_ort_session
+
+WAVE6F_ONNX_PATH = Path(os.getenv("WAVE6F_ONNX_MODEL_PATH", str(PROJECT_ROOT / "model" / "wave6f_crops_int8.onnx")))
+WAVE6F_CLASSES_PATH = Path(os.getenv("WAVE6F_ONNX_CLASSES_PATH", str(PROJECT_ROOT / "model" / "wave6f_class_names.json")))
+WAVE6F_CARD_PATH = Path(os.getenv("WAVE6F_ONNX_CARD_PATH", str(PROJECT_ROOT / "model" / "wave6f_model_card.json")))
+WAVE6F_CONF_THRESHOLD = float(os.getenv("WAVE6F_CONF_THRESHOLD", "0.50"))
+
+_MEAN = np.array([0.485, 0.456, 0.406], dtype=np.float32)
+_STD = np.array([0.229, 0.224, 0.225], dtype=np.float32)
+
+_lock = threading.Lock()
+_classes: list[str] = []
+_meta: dict[str, Any] = {}
+
+
+def is_wave6f_onnx_ready() -> bool:
+    return WAVE6F_ONNX_PATH.is_file() and WAVE6F_CLASSES_PATH.is_file()
+
+
+def _read_card() -> dict[str, Any]:
+    if not WAVE6F_CARD_PATH.is_file():
+        return {}
+    try:
+        return json.loads(WAVE6F_CARD_PATH.read_text(encoding="utf-8"))
+    except Exception:
+        return {}
+
+
+def get_wave6f_classes() -> list[str]:
+    if not WAVE6F_CLASSES_PATH.is_file():
+        return []
+    try:
+        return list(json.loads(WAVE6F_CLASSES_PATH.read_text(encoding="utf-8")))
+    except Exception:
+        return []
+
+
+def load_wave6f_model():
+    global _classes, _meta
+    if not _classes:
+        with _lock:
+            if not _classes:
+                if not is_wave6f_onnx_ready():
+                    raise FileNotFoundError("Wave 6F ONNX artifacts not found.")
+                classes = json.loads(WAVE6F_CLASSES_PATH.read_text(encoding="utf-8"))
+                card = _read_card()
+                _classes = list(classes)
+                _meta = {
+                    "version": f"wave6f-effv2s-int8-{len(classes)}c",
+                    "temperature": float(card.get("temperature", 1.0) or 1.0),
+                    "val_top1_pct": (card.get("val") or {}).get("top1_accuracy_pct"),
+                    "int8_top1_pct": (card.get("val") or {}).get("int8_top1_accuracy_pct"),
+                    "macro_f1_pct": (card.get("val") or {}).get("macro_f1_pct"),
+                    "size_mb": round(WAVE6F_ONNX_PATH.stat().st_size / (1024 * 1024), 2),
+                }
+    sess = get_ort_session("wave6f", WAVE6F_ONNX_PATH)
+    return sess, _classes, _meta
+
+
+def _preprocess(img: Image.Image) -> np.ndarray:
+    resized = img.convert("RGB").resize((224, 224), Image.Resampling.BILINEAR)
+    arr = np.asarray(resized, dtype=np.float32) / 255.0
+    norm = (arr - _MEAN) / _STD
+    return np.transpose(norm, (2, 0, 1))
+
+
+def _softmax(logits: np.ndarray, temperature: float) -> np.ndarray:
+    t = max(float(temperature), 0.05)
+    scaled = logits / t
+    shifted = scaled - np.max(scaled, axis=1, keepdims=True)
+    exps = np.exp(shifted)
+    return exps / np.sum(exps, axis=1, keepdims=True)
+
+
+def _check_photo_validity(img: Image.Image) -> tuple[bool, str | None]:
+    small = img.copy()
+    small.thumbnail((200, 200), Image.Resampling.BILINEAR)
+    arr = np.asarray(small, dtype=np.float32)
+    gray = 0.299 * arr[..., 0] + 0.587 * arr[..., 1] + 0.114 * arr[..., 2]
+    if float(np.mean(gray)) < 18.0 or float(np.mean(gray)) > 246.0:
+        return False, "extreme_exposure"
+    if float(np.std(gray)) < 9.0:
+        return False, "blank_or_solid"
+    return True, None
+
+
+def predict_wave6f_image(img: Image.Image, crop_hint: str | None = None) -> dict[str, Any]:
+    valid, reason = _check_photo_validity(img)
+    if not valid:
+        return {
+            "status": "invalid_photo",
+            "reason": reason,
+            "prediction_key": None,
+            "detected_crop_key": None,
+            "confidence": 0.0,
+            "confidence_pct": 0.0,
+            "top_predictions": [],
+            "model_version_tag": None,
+        }
+
+    session, classes, meta = load_wave6f_model()
+    w, h = img.size
+    cx0, cy0, cx1, cy1 = int(w * 0.1), int(h * 0.1), int(w * 0.9), int(h * 0.9)
+    views = [img, ImageOps.mirror(img)]
+    weights = [0.55, 0.20]
+    if (cx1 - cx0) >= 80 and (cy1 - cy0) >= 80:
+        views.append(img.crop((cx0, cy0, cx1, cy1)))
+        weights.append(0.25)
+    wt = np.array(weights, dtype=np.float32)
+    wt /= np.sum(wt)
+
+    batch = np.stack([_preprocess(v) for v in views], axis=0)
+    inp_name = session.get_inputs()[0].name
+    logits = session.run(None, {inp_name: batch})[0]
+    probs = _softmax(logits, temperature=meta["temperature"])
+    avg = np.sum(probs * wt[:, None], axis=0)
+    avg /= max(float(np.sum(avg)), 1e-8)
+
+    hint = (crop_hint or "").strip().lower()
+    valid_hints = {c.split("___", 1)[0].lower() for c in classes if "___" in c}
+    if hint in valid_hints:
+        mask = np.array([1.0 if c.lower().startswith(hint + "___") else 0.0 for c in classes], dtype=np.float32)
+        if mask.sum() > 0:
+            masked = avg * mask
+            s = float(masked.sum())
+            if s > 1e-8:
+                avg = masked / s
+
+    order = np.argsort(avg)[::-1][: min(4, len(classes))]
+    top = [
+        {
+            "class_key": classes[int(i)],
+            "crop_key": classes[int(i)].split("___", 1)[0].lower(),
+            "confidence": round(float(avg[int(i)]), 4),
+            "confidence_pct": round(float(avg[int(i)]) * 100.0, 1),
+        }
+        for i in order
+    ]
+    best = top[0]
+    is_healthy = "healthy" in best["class_key"].lower() and "unhealthy" not in best["class_key"].lower()
+    status = "low_confidence" if best["confidence"] < WAVE6F_CONF_THRESHOLD else ("healthy" if is_healthy else "diseased")
+    return {
+        "status": status,
+        "reason": "below_threshold" if status == "low_confidence" else None,
+        "prediction_key": best["class_key"],
+        "detected_crop_key": best["crop_key"],
+        "confidence": best["confidence"],
+        "confidence_pct": best["confidence_pct"],
+        "top_predictions": top,
+        "model_version_tag": meta["version"],
+    }
+
+
+def get_wave6f_onnx_info() -> dict[str, Any]:
+    if not is_wave6f_onnx_ready():
+        return {"ready": False, "classes": [], "version": None, "crops": []}
+    try:
+        classes = get_wave6f_classes()
+        card = _read_card()
+        crops = sorted({c.split("___", 1)[0].lower() for c in classes if "___" in c})
+        return {
+            "ready": True,
+            "version": f"wave6f-effv2s-int8-{len(classes)}c",
+            "architecture": "EfficientNetV2-S INT8 (ONNX Runtime LRU Pool)",
+            "size_mb": round(WAVE6F_ONNX_PATH.stat().st_size / (1024 * 1024), 2),
+            "classes": classes,
+            "num_classes": len(classes),
+            "crops": crops,
+            "val_top1_pct": (card.get("val") or {}).get("top1_accuracy_pct"),
+            "int8_top1_pct": (card.get("val") or {}).get("int8_top1_accuracy_pct"),
+            "macro_f1_pct": (card.get("val") or {}).get("macro_f1_pct"),
+            "field_test_accuracy_pct": None,
+            "license": "CC BY 4.0",
+        }
+    except Exception as exc:
+        return {"ready": False, "error": str(exc), "classes": [], "version": None, "crops": []}

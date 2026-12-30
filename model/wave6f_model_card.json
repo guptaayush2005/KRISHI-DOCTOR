@@ -1,0 +1,242 @@
+{
+  "evaluated_at": "2026-12-30T08:09:14.610799+00:00",
+  "architecture": "efficientnet_v2_s",
+  "sources": [
+    "Sesame c64jt5gkzm processed",
+    "Sorghum fgb3cmfrg2 raw"
+  ],
+  "commercial_only": true,
+  "license": "CC BY 4.0",
+  "num_classes": 10,
+  "classes": [
+    "Sesame___Insect_damage",
+    "Sesame___Leaf_spot",
+    "Sesame___Yellowing_syndrome",
+    "Sesame___healthy",
+    "Sorghum___Anthracnose_red_rot",
+    "Sorghum___Covered_kernel_smut",
+    "Sorghum___Grain_mold",
+    "Sorghum___Head_smut",
+    "Sorghum___Loose_smut",
+    "Sorghum___Rust"
+  ],
+  "temperature": 0.75,
+  "val": {
+    "top1_accuracy_pct": 98.49,
+    "top3_accuracy_pct": 99.66,
+    "int8_top1_accuracy_pct": 98.49,
+    "int8_correct": 587,
+    "macro_precision_pct": 98.51,
+    "macro_recall_pct": 98.5,
+    "macro_f1_pct": 98.49,
+    "ece": 0.0038,
+    "num_images": 596,
+    "per_class": [
+      {
+        "class_key": "Sesame___Insect_damage",
+        "support": 60,
+        "precision_pct": 98.3,
+        "recall_pct": 98.3,
+        "f1_pct": 98.3
+      },
+      {
+        "class_key": "Sesame___Leaf_spot",
+        "support": 60,
+        "precision_pct": 95.2,
+        "recall_pct": 100.0,
+        "f1_pct": 97.6
+      },
+      {
+        "class_key": "Sesame___Yellowing_syndrome",
+        "support": 60,
+        "precision_pct": 98.3,
+        "recall_pct": 96.7,
+        "f1_pct": 97.5
+      },
+      {
+        "class_key": "Sesame___healthy",
+        "support": 60,
+        "precision_pct": 100.0,
+        "recall_pct": 96.7,
+        "f1_pct": 98.3
+      },
+      {
+        "class_key": "Sorghum___Anthracnose_red_rot",
+        "support": 60,
+        "precision_pct": 100.0,
+        "recall_pct": 100.0,
+        "f1_pct": 100.0
+      },
+      {
+        "class_key": "Sorghum___Covered_kernel_smut",
+        "support": 56,
+        "precision_pct": 96.6,
+        "recall_pct": 100.0,
+        "f1_pct": 98.2
+      },
+      {
+        "class_key": "Sorghum___Grain_mold",
+        "support": 60,
+        "precision_pct": 100.0,
+        "recall_pct": 95.0,
+        "f1_pct": 97.4
+      },
+      {
+        "class_key": "Sorghum___Head_smut",
+        "support": 60,
+        "precision_pct": 98.4,
+        "recall_pct": 100.0,
+        "f1_pct": 99.2
+      },
+      {
+        "class_key": "Sorghum___Loose_smut",
+        "support": 60,
+        "precision_pct": 98.3,
+        "recall_pct": 98.3,
+        "f1_pct": 98.3
+      },
+      {
+        "class_key": "Sorghum___Rust",
+        "support": 60,
+        "precision_pct": 100.0,
+        "recall_pct": 100.0,
+        "f1_pct": 100.0
+      }
+    ],
+    "confusion_matrix": [
+      [
+        59,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        60,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        2,
+        58,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        1,
+        1,
+        0,
+        58,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        60,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        56,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        2,
+        57,
+        0,
+        1,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        60,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        59,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        60
+      ]
+    ]
+  },
+  "field_test": null,
+  "promotion_gate": {
+    "passed": false,
+    "reasons": [
+      "No independent external smartphone field_test split evaluated yet (internal MD5-deduped val verified)."
+    ]
+  },
+  "artifacts": {
+    "fp32_mb": 76.87,
+    "int8_mb": 23.27,
+    "quantization_scheme": "dynamic QUInt8 per-tensor excluding first 8 and last 4 Conv nodes (CAND_A)",
+    "int8_cpu_ms_per_image": 147.0
+  }
+}

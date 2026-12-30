@@ -1204,6 +1204,13 @@ CROP_NAMES.update(WAVE6E_CROP_NAMES)
 DISEASE_NAMES.update(WAVE6E_DISEASE_NAMES)
 DISEASE_PROFILES.update(WAVE6E_DISEASE_PROFILES)
 
+# Merge Wave 6F profiles (Sesame, Sorghum — CC BY 4.0)
+from .disease_kb_wave6f import WAVE6F_CROP_NAMES, WAVE6F_DISEASE_NAMES, WAVE6F_DISEASE_PROFILES
+
+CROP_NAMES.update(WAVE6F_CROP_NAMES)
+DISEASE_NAMES.update(WAVE6F_DISEASE_NAMES)
+DISEASE_PROFILES.update(WAVE6F_DISEASE_PROFILES)
+
 
 def get_crop_name(crop_key: str | None, lang: str) -> str:
     if not crop_key:
