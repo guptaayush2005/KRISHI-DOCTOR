@@ -1232,6 +1232,13 @@ CROP_NAMES.update(WAVE6I_CROP_NAMES)
 DISEASE_NAMES.update(WAVE6I_DISEASE_NAMES)
 DISEASE_PROFILES.update(WAVE6I_DISEASE_PROFILES)
 
+# Merge Wave 6J profiles (Garlic, Tulsi, Barley — CC BY 4.0)
+from .disease_kb_wave6j import WAVE6J_CROP_NAMES, WAVE6J_DISEASE_NAMES, WAVE6J_DISEASE_PROFILES
+
+CROP_NAMES.update(WAVE6J_CROP_NAMES)
+DISEASE_NAMES.update(WAVE6J_DISEASE_NAMES)
+DISEASE_PROFILES.update(WAVE6J_DISEASE_PROFILES)
+
 
 def get_crop_name(crop_key: str | None, lang: str) -> str:
     if not crop_key:

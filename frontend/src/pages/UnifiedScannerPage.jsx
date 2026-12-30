@@ -41,6 +41,7 @@ export default function UnifiedScannerPage() {
         const w6gKeys = ['pigeon_pea', 'green_gram', 'broccoli', 'aloe_vera'];
         const w6hKeys = ['peas', 'litchi'];
         const w6iKeys = ['rubber'];
+        const w6jKeys = ['garlic', 'tulsi', 'barley'];
         if (w6aKeys.includes(cropHint)) {
           const w6a = await api.wave6aScan(fd);
           setRes({ ...w6a, _mode: 'wave6' });
@@ -65,6 +66,9 @@ export default function UnifiedScannerPage() {
         } else if (w6iKeys.includes(cropHint)) {
           const w6i = await api.wave6iScan(fd);
           setRes({ ...w6i, _mode: 'wave6' });
+        } else if (w6jKeys.includes(cropHint)) {
+          const w6j = await api.wave6jScan(fd);
+          setRes({ ...w6j, _mode: 'wave6' });
         } else {
           const w6b = await api.wave6bScan(fd);
           setRes({ ...w6b, _mode: 'wave6' });
@@ -98,7 +102,7 @@ export default function UnifiedScannerPage() {
       <div className="card" style={{ marginBottom: 20 }}>
         <div style={{ marginBottom: 12 }}>
           <label htmlFor="unified-crop-hint" style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: 6 }}>
-            {hi ? 'वैकल्पिक: फसल चुनें (Wave 6A–6I — 36 नई फसलें)' : 'Optional: Target Crop (Wave 6A–6I — 36 Crops)'}
+            {hi ? 'वैकल्पिक: फसल चुनें (Wave 6A–6J — 39 नई फसलें)' : 'Optional: Target Crop (Wave 6A–6J — 39 Crops)'}
           </label>
           <select id="unified-crop-hint" className="input" value={cropHint} onChange={(e) => { setCropHint(e.target.value); setRes(null); }}>
             <option value="">{hi ? 'ऑटो (सभी लाइव AI मॉडल एक साथ)' : 'Auto (All Live AI Models)'}</option>
@@ -155,6 +159,11 @@ export default function UnifiedScannerPage() {
             </optgroup>
             <optgroup label={hi ? 'Wave 6I — रबर' : 'Wave 6I — Rubber'}>
               <option value="rubber">{hi ? 'रबर (Rubber)' : 'Rubber'}</option>
+            </optgroup>
+            <optgroup label={hi ? 'Wave 6J — लहसुन, तुलसी, जौ' : 'Wave 6J — Garlic, Tulsi & Barley'}>
+              <option value="garlic">{hi ? 'लहसुन (Garlic / Lahsun)' : 'Garlic (Lahsun)'}</option>
+              <option value="tulsi">{hi ? 'तुलसी (Holy Basil / Tulsi)' : 'Holy Basil (Tulsi)'}</option>
+              <option value="barley">{hi ? 'जौ (Barley / Jau)' : 'Barley (Jau)'}</option>
             </optgroup>
           </select>
         </div>

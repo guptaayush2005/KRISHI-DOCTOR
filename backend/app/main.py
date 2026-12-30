@@ -76,6 +76,7 @@ from .wave6f_routes import router as wave6f_router
 from .wave6g_routes import router as wave6g_router
 from .wave6h_routes import router as wave6h_router
 from .wave6i_routes import router as wave6i_router
+from .wave6j_routes import router as wave6j_router
 from .paid_consult_routes import get_or_create_commission, router as paid_consult_router
 from .phase3_routes import router as phase3_router
 from .phase3_services import build_leaf_intelligence
@@ -234,6 +235,7 @@ app.include_router(wave6f_router)
 app.include_router(wave6g_router)
 app.include_router(wave6h_router)
 app.include_router(wave6i_router)
+app.include_router(wave6j_router)
 
 
 UPLOAD_DIR.mkdir(parents=True, exist_ok=True)

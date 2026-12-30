@@ -1,0 +1,214 @@
+{
+  "evaluated_at": "2026-12-30T19:49:21.535624+00:00",
+  "architecture": "efficientnet_v2_s",
+  "sources": [
+    "Garlic wcgx6bbvw7 (2 classes, CC BY 4.0)",
+    "Tulsi ncg7kk3gwx (4 classes, CC BY 4.0)",
+    "Barley 8nzpnwkncp (3 classes, CC BY 4.0)"
+  ],
+  "commercial_only": true,
+  "license": "CC BY 4.0",
+  "num_classes": 9,
+  "classes": [
+    "Barley___Leaf_scald",
+    "Barley___Net_blotch",
+    "Barley___healthy",
+    "Garlic___Tipburn",
+    "Garlic___healthy",
+    "Tulsi___Downy_mildew",
+    "Tulsi___Web_blight",
+    "Tulsi___Yellow_spot",
+    "Tulsi___healthy"
+  ],
+  "temperature": 0.6,
+  "val": {
+    "top1_accuracy_pct": 99.56,
+    "top3_accuracy_pct": 100.0,
+    "int8_top1_accuracy_pct": 99.56,
+    "int8_correct": 449,
+    "macro_precision_pct": 99.63,
+    "macro_recall_pct": 99.63,
+    "macro_f1_pct": 99.63,
+    "ece": 0.0023,
+    "num_images": 451,
+    "per_class": [
+      {
+        "class_key": "Barley___Leaf_scald",
+        "support": 60,
+        "precision_pct": 98.3,
+        "recall_pct": 98.3,
+        "f1_pct": 98.3
+      },
+      {
+        "class_key": "Barley___Net_blotch",
+        "support": 60,
+        "precision_pct": 98.3,
+        "recall_pct": 98.3,
+        "f1_pct": 98.3
+      },
+      {
+        "class_key": "Barley___healthy",
+        "support": 60,
+        "precision_pct": 100.0,
+        "recall_pct": 100.0,
+        "f1_pct": 100.0
+      },
+      {
+        "class_key": "Garlic___Tipburn",
+        "support": 60,
+        "precision_pct": 100.0,
+        "recall_pct": 100.0,
+        "f1_pct": 100.0
+      },
+      {
+        "class_key": "Garlic___healthy",
+        "support": 46,
+        "precision_pct": 100.0,
+        "recall_pct": 100.0,
+        "f1_pct": 100.0
+      },
+      {
+        "class_key": "Tulsi___Downy_mildew",
+        "support": 40,
+        "precision_pct": 100.0,
+        "recall_pct": 100.0,
+        "f1_pct": 100.0
+      },
+      {
+        "class_key": "Tulsi___Web_blight",
+        "support": 41,
+        "precision_pct": 100.0,
+        "recall_pct": 100.0,
+        "f1_pct": 100.0
+      },
+      {
+        "class_key": "Tulsi___Yellow_spot",
+        "support": 41,
+        "precision_pct": 100.0,
+        "recall_pct": 100.0,
+        "f1_pct": 100.0
+      },
+      {
+        "class_key": "Tulsi___healthy",
+        "support": 43,
+        "precision_pct": 100.0,
+        "recall_pct": 100.0,
+        "f1_pct": 100.0
+      }
+    ],
+    "confusion_matrix": [
+      [
+        59,
+        1,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        1,
+        59,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        60,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        60,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        46,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        40,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        41,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        41,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        43
+      ]
+    ]
+  },
+  "field_test": null,
+  "promotion_gate": {
+    "passed": false,
+    "reasons": [
+      "No independent external smartphone field_test split evaluated yet (internal MD5-deduped val verified)."
+    ]
+  },
+  "artifacts": {
+    "fp32_mb": 76.87,
+    "int8_mb": 23.27,
+    "quantization_scheme": "dynamic QUInt8 per-tensor excluding first 8 and last 4 Conv nodes (CAND_A)",
+    "int8_cpu_ms_per_image": 86.5
+  }
+}
