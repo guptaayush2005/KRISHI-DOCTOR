@@ -169,11 +169,25 @@ export default function GlobalCropsPage() {
               <CheckCircle2 size={18} style={{ flexShrink: 0 }} />
               <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 10, width: '100%' }}>
                 <span>
-                  {hi
-                    ? `इस फसल के लिए ${registryDetail.disease_model.disease_classes_count} रोग वर्ग${registryDetail.disease_model.has_healthy_class ? ' + स्वस्थ पत्ती' : ''} लाइव हैं (Lab: 99.01%, Field PlantDoc: 68.22%)।`
-                    : `${registryDetail.disease_model.disease_classes_count} disease class(es)${registryDetail.disease_model.has_healthy_class ? ' + healthy leaf' : ''} live (Lab val: 99.01%, Field PlantDoc: 68.22%).`}
+                  {(() => {
+                    const dm = registryDetail.disease_model || {};
+                    const ver = dm.model_version || 'ONNX';
+                    const valTxt = dm.val_accuracy_pct != null ? `${dm.val_accuracy_pct}%` : '—';
+                    const fieldTxtHi = dm.field_test_accuracy_pct != null
+                      ? `Field PlantDoc: ${dm.field_test_accuracy_pct}%`
+                      : 'बाहरी फ़ील्ड टेस्ट शेष';
+                    const fieldTxtEn = dm.field_test_accuracy_pct != null
+                      ? `Field PlantDoc: ${dm.field_test_accuracy_pct}%`
+                      : 'External field_test pending';
+                    return hi
+                      ? `इस फसल के लिए ${dm.disease_classes_count} रोग वर्ग${dm.has_healthy_class ? ' + स्वस्थ पत्ती' : ''} लाइव हैं (${ver} • Val: ${valTxt} • ${fieldTxtHi})।`
+                      : `${dm.disease_classes_count} disease class(es)${dm.has_healthy_class ? ' + healthy leaf' : ''} live (${ver} • Val: ${valTxt} • ${fieldTxtEn}).`;
+                  })()}
                 </span>
-                <Link to="/scan" className="btn btn-primary btn-sm">
+                <Link
+                  to={String(registryDetail.disease_model?.model_version || '').startsWith('wave6') ? '/unified-scan' : '/scan'}
+                  className="btn btn-primary btn-sm"
+                >
                   <Camera size={14} /> <span>{hi ? 'अभी स्कैन करें' : 'Scan Leaf Now'}</span>
                 </Link>
               </div>
