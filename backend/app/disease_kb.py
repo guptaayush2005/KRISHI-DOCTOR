@@ -1211,6 +1211,13 @@ CROP_NAMES.update(WAVE6F_CROP_NAMES)
 DISEASE_NAMES.update(WAVE6F_DISEASE_NAMES)
 DISEASE_PROFILES.update(WAVE6F_DISEASE_PROFILES)
 
+# Merge Wave 6G profiles (Pigeon Pea, Green Gram, Broccoli, Aloe Vera — CC BY 4.0)
+from .disease_kb_wave6g import WAVE6G_CROP_NAMES, WAVE6G_DISEASE_NAMES, WAVE6G_DISEASE_PROFILES
+
+CROP_NAMES.update(WAVE6G_CROP_NAMES)
+DISEASE_NAMES.update(WAVE6G_DISEASE_NAMES)
+DISEASE_PROFILES.update(WAVE6G_DISEASE_PROFILES)
+
 
 def get_crop_name(crop_key: str | None, lang: str) -> str:
     if not crop_key:

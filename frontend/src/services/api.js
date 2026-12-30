@@ -535,4 +535,6 @@ export const api = {
   wave6eScan: (formData) => request('/api/wave6e/scan', { method: 'POST', body: formData }),
   wave6fModelStatus: () => request('/api/wave6f/model-status'),
   wave6fScan: (formData) => request('/api/wave6f/scan', { method: 'POST', body: formData }),
+  wave6gModelStatus: () => request('/api/wave6g/model-status'),
+  wave6gScan: (formData) => request('/api/wave6g/scan', { method: 'POST', body: formData }),
 };
