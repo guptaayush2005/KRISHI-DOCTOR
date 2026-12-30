@@ -99,6 +99,7 @@ CATALOG_TO_MODEL_PREFIX = {
     "aloe_vera": "Aloe_vera",
     "peas": "Peas",
     "litchi": "Litchi",
+    "rubber": "Rubber",
 }
 
 VERIFICATION_DATE = "2026-12-28"
@@ -252,6 +253,20 @@ def _model_classes_by_prefix() -> dict[str, dict[str, Any]]:
                 f"wave6h-effv2s-int8-{len(w6h_classes)}c",
                 "model/wave6h_crops_int8.onnx",
                 w6h_val,
+                None,
+            )
+
+    # Dynamically merge Wave 6I ONLY when real trained ONNX artifacts exist on disk
+    if (PROJECT_ROOT / "model" / "wave6i_crops_int8.onnx").is_file():
+        w6i_classes: list[str] = _load_json("model/wave6i_class_names.json", [])
+        if w6i_classes:
+            w6i_card = _load_json("model/wave6i_model_card.json", {})
+            w6i_val = (w6i_card.get("val") or {}).get("int8_top1_accuracy_pct") or (w6i_card.get("val") or {}).get("top1_accuracy_pct")
+            _add(
+                w6i_classes,
+                f"wave6i-effv2s-int8-{len(w6i_classes)}c",
+                "model/wave6i_crops_int8.onnx",
+                w6i_val,
                 None,
             )
     return grouped

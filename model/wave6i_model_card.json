@@ -1,0 +1,97 @@
+{
+  "evaluated_at": "2026-12-30T18:04:45.303377+00:00",
+  "architecture": "efficientnet_v2_s",
+  "sources": [
+    "Rubber 4kjz78m7x5 (BDRubberLeaf v4, 4 classes, CC BY 4.0)"
+  ],
+  "commercial_only": true,
+  "license": "CC BY 4.0",
+  "num_classes": 4,
+  "classes": [
+    "Rubber___Anthracnose",
+    "Rubber___Dry_leaf",
+    "Rubber___Leaf_spot",
+    "Rubber___healthy"
+  ],
+  "temperature": 0.5,
+  "val": {
+    "top1_accuracy_pct": 100.0,
+    "top3_accuracy_pct": 100.0,
+    "int8_top1_accuracy_pct": 100.0,
+    "int8_correct": 224,
+    "macro_precision_pct": 100.0,
+    "macro_recall_pct": 100.0,
+    "macro_f1_pct": 100.0,
+    "ece": 0.0005,
+    "num_images": 224,
+    "per_class": [
+      {
+        "class_key": "Rubber___Anthracnose",
+        "support": 44,
+        "precision_pct": 100.0,
+        "recall_pct": 100.0,
+        "f1_pct": 100.0
+      },
+      {
+        "class_key": "Rubber___Dry_leaf",
+        "support": 60,
+        "precision_pct": 100.0,
+        "recall_pct": 100.0,
+        "f1_pct": 100.0
+      },
+      {
+        "class_key": "Rubber___Leaf_spot",
+        "support": 60,
+        "precision_pct": 100.0,
+        "recall_pct": 100.0,
+        "f1_pct": 100.0
+      },
+      {
+        "class_key": "Rubber___healthy",
+        "support": 60,
+        "precision_pct": 100.0,
+        "recall_pct": 100.0,
+        "f1_pct": 100.0
+      }
+    ],
+    "confusion_matrix": [
+      [
+        44,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        60,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        60,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        60
+      ]
+    ]
+  },
+  "field_test": null,
+  "promotion_gate": {
+    "passed": false,
+    "reasons": [
+      "No independent external smartphone field_test split evaluated yet (internal MD5-deduped val verified)."
+    ]
+  },
+  "artifacts": {
+    "fp32_mb": 76.85,
+    "int8_mb": 23.26,
+    "quantization_scheme": "dynamic QUInt8 per-tensor excluding first 8 and last 4 Conv nodes (CAND_A)",
+    "int8_cpu_ms_per_image": 76.5
+  }
+}

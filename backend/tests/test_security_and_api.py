@@ -397,13 +397,13 @@ def test_crop_support_registry_distinguishes_four_capabilities():
     assert client.get("/api/registry/crops/peas").json()["is_chandauli_pilot_crop"] is True
 
 
-def test_all_eleven_onnx_model_artifacts_present():
+def test_all_twelve_onnx_model_artifacts_present():
     model_dir = config.PROJECT_ROOT / "model"
     for fn in (
         "v3_effv2s_int8.onnx", "wave3_pests_int8.onnx", "wave4_nutrients_int8.onnx",
         "wave6a_crops_int8.onnx", "wave6b_veg_int8.onnx", "wave6c_crops_int8.onnx",
         "wave6d_crops_int8.onnx", "wave6e_crops_int8.onnx", "wave6f_crops_int8.onnx",
-        "wave6g_crops_int8.onnx", "wave6h_crops_int8.onnx",
+        "wave6g_crops_int8.onnx", "wave6h_crops_int8.onnx", "wave6i_crops_int8.onnx",
         "v3_class_names.json", "wave3_pest_classes.json", "wave4_nutrient_classes.json",
         "wave6a_class_names.json", "wave6a_model_card.json",
         "wave6b_class_names.json", "wave6b_model_card.json",
@@ -413,8 +413,37 @@ def test_all_eleven_onnx_model_artifacts_present():
         "wave6f_class_names.json", "wave6f_model_card.json",
         "wave6g_class_names.json", "wave6g_model_card.json",
         "wave6h_class_names.json", "wave6h_model_card.json",
+        "wave6i_class_names.json", "wave6i_model_card.json",
     ):
         assert (model_dir / fn).is_file(), f"Missing {fn}"
+
+
+def test_wave6i_registry_and_catalog_dynamic_integration():
+    from app.database import SessionLocal
+    from app.models import CropCatalog
+
+    r_stat = client.get("/api/wave6i/model-status")
+    assert r_stat.status_code == 200
+    st = r_stat.json()
+    assert st["ready"] is True
+    assert st["num_classes"] == 4
+    assert st["crops"] == ["rubber"]
+
+    with SessionLocal() as db:
+        if not db.query(CropCatalog).filter_by(crop_key="rubber").first():
+            db.add(CropCatalog(crop_key="rubber", name_en="Rubber", name_hi="रबर", category="cash_crop", support_status="coming_soon"))
+            db.commit()
+
+    r_cat = client.get("/api/catalog/crops")
+    assert r_cat.status_code == 200
+    by_key = {c["crop_key"]: c for c in r_cat.json()["crops"]}
+    assert by_key["rubber"]["support_status"] == "trained"
+    assert by_key["rubber"]["trained_classes_count"] == 4
+    reg = client.get("/api/registry/crops/rubber").json()
+    assert reg["capabilities"]["disease_ai_status"] == "PARTIALLY SUPPORTED"
+    assert reg["disease_model"]["model_version"] == "wave6i-effv2s-int8-4c"
+    assert reg["disease_model"]["val_accuracy_pct"] == 100.0
+    assert reg["disease_model"]["field_test_accuracy_pct"] is None
 
 
 def test_wave6h_registry_and_catalog_dynamic_integration():
