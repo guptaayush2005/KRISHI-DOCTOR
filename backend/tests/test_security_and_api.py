@@ -453,6 +453,14 @@ def test_wave6j_registry_and_catalog_dynamic_integration():
         assert reg["disease_model"]["val_accuracy_pct"] == 99.56
         assert reg["disease_model"]["field_test_accuracy_pct"] is None
 
+    r_tr = client.get("/api/transparency/models")
+    assert r_tr.status_code == 200
+    tr = r_tr.json()
+    assert tr["summary"]["total_live_models"] == 13
+    assert tr["summary"]["total_ai_classes"] == 227
+    assert tr["summary"]["trained_disease_classes"] == 212
+    assert len(tr["live_models"]) == 13
+
 
 def test_wave6i_registry_and_catalog_dynamic_integration():
     from app.database import SessionLocal

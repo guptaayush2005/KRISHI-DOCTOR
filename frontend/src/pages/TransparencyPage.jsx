@@ -64,7 +64,7 @@ export default function TransparencyPage() {
           <div style={{ fontSize: '0.8rem', fontWeight: 700, color: '#166534' }}>TRAINED {hi ? 'फसलें' : 'CROPS'}</div>
           <div style={{ fontSize: '2rem', fontWeight: 800, color: 'var(--color-primary)' }}>{s.trained_crops}</div>
           <div style={{ fontSize: '0.82rem', color: 'var(--color-text-secondary)' }}>
-            {s.trained_disease_classes} {hi ? 'प्रशिक्षित रोग वर्ग' : 'trained classes'}
+            {s.total_ai_classes || s.trained_disease_classes} {hi ? 'कुल लाइव AI वर्ग' : 'live AI classes'}
           </div>
         </div>
         <div className="card" style={{ borderColor: '#fde68a', background: '#fffbeb' }}>
@@ -91,6 +91,47 @@ export default function TransparencyPage() {
           </div>
         </div>
       </div>
+
+      {/* ALL LIVE INT8 ONNX MODELS */}
+      {Array.isArray(data.live_models) && data.live_models.length > 0 && (
+        <div className="card" style={{ marginBottom: 20 }}>
+          <h2 style={{ margin: '0 0 12px', display: 'flex', alignItems: 'center', gap: 8, fontSize: '1.12rem', color: 'var(--color-primary)' }}>
+            <Cpu size={18} /> {hi ? `सभी ${data.live_models.length} लाइव INT8 ONNX मॉडल (${s.total_ai_classes} वर्ग)` : `All ${data.live_models.length} Live INT8 ONNX Models (${s.total_ai_classes} Classes)`}
+          </h2>
+          <div className="table-scroll">
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>Model Version</th>
+                  <th>Classes</th>
+                  <th>Val Top-1</th>
+                  <th>Macro F1</th>
+                  <th>Field Test</th>
+                  <th>Size</th>
+                  <th>License</th>
+                </tr>
+              </thead>
+              <tbody>
+                {data.live_models.map((lm) => (
+                  <tr key={lm.version_tag}>
+                    <td style={{ fontFamily: 'monospace', fontSize: '0.8rem' }}><strong>{lm.version_tag}</strong></td>
+                    <td>{lm.num_classes}</td>
+                    <td>{lm.val_accuracy_pct != null ? `${lm.val_accuracy_pct}%` : '—'}</td>
+                    <td>{lm.macro_f1_pct != null ? `${lm.macro_f1_pct}%` : '—'}</td>
+                    <td>
+                      {lm.field_test_accuracy_pct != null
+                        ? <span className="badge badge-healthy">{lm.field_test_accuracy_pct}%</span>
+                        : <span className="badge badge-neutral">{hi ? 'शेष' : 'Pending'}</span>}
+                    </td>
+                    <td>{lm.artifact_size_mb} MB</td>
+                    <td><span className="badge badge-healthy">{lm.license}</span></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
 
       {/* ACTIVE MODEL CARD */}
       <div className="card" style={{ marginBottom: 20 }}>

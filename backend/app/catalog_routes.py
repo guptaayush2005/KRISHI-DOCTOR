@@ -167,11 +167,80 @@ def list_crop_diseases(
     }
 
 
+def _collect_live_models() -> list[dict]:
+    import json
+    from .config import PROJECT_ROOT
+
+    out = []
+    # Core v3.0, Wave 3 pests, Wave 4 nutrients
+    specs = [
+        ("v3.0-effv2s-int8-50c", "model/v3_effv2s_int8.onnx", "model/v3_class_names.json", None, "PlantVillage + PlantDoc + Wave 2", "CC0 / CC BY 4.0", 99.01, None, 68.22),
+        ("wave3-pests-int8-7c", "model/wave3_pests_int8.onnx", "model/wave3_pest_classes.json", None, "Wave 3 Pest Benchmark", "CC BY 4.0", 94.90, None, None),
+        ("wave4-nutrients-int8-8c", "model/wave4_nutrients_int8.onnx", "model/wave4_nutrient_classes.json", None, "CoLeaf Nutrient Screener (coffee)", "CC BY 4.0", 84.97, None, None),
+    ]
+    for tag in ("wave6a", "wave6b", "wave6c", "wave6d", "wave6e", "wave6f", "wave6g", "wave6h", "wave6i", "wave6j"):
+        fn = "wave6b_veg_int8.onnx" if tag == "wave6b" else f"{tag}_crops_int8.onnx"
+        specs.append((tag, f"model/{fn}", f"model/{tag}_class_names.json", f"model/{tag}_model_card.json", "Mendeley Data (CC BY 4.0)", "CC BY 4.0", None, None, None))
+
+    for tag, onnx_rel, cls_rel, card_rel, src_label, lic, fb_val, fb_f1, field_pct in specs:
+        fp = PROJECT_ROOT / onnx_rel
+        cp = PROJECT_ROOT / cls_rel
+        if not fp.is_file() or not cp.is_file():
+            continue
+        try:
+            classes = json.loads(cp.read_text(encoding="utf-8"))
+        except Exception:
+            classes = []
+        card = {}
+        if card_rel and (PROJECT_ROOT / card_rel).is_file():
+            try:
+                card = json.loads((PROJECT_ROOT / card_rel).read_text(encoding="utf-8"))
+            except Exception:
+                card = {}
+        val_info = card.get("val") or {}
+        int8_val = val_info.get("int8_top1_accuracy_pct") or val_info.get("top1_accuracy_pct") or fb_val
+        macro_f1 = val_info.get("macro_f1_pct") or fb_f1
+        crops = sorted({c.split("___", 1)[0].lower() for c in classes if "___" in c}) if tag.startswith("wave6") else None
+        out.append({
+            "version_tag": f"{tag}-effv2s-int8-{len(classes)}c" if tag.startswith("wave6") else tag,
+            "architecture": "EfficientNetV2-S INT8",
+            "artifact_name": fp.name,
+            "artifact_size_mb": round(fp.stat().st_size / (1024 * 1024), 2),
+            "num_classes": len(classes),
+            "crops": crops,
+            "val_accuracy_pct": int8_val,
+            "macro_f1_pct": macro_f1,
+            "field_test_accuracy_pct": field_pct,
+            "license": card.get("license") or lic,
+            "sources": card.get("sources") or [src_label],
+        })
+    return out
+
+
 @router.get("/api/transparency/models")
 def get_model_transparency(db: Session = Depends(get_db)):
     all_crops = db.query(CropCatalog).all()
     all_links = db.query(CropDiseaseMap).all()
-    trained_links = [l for l in all_links if l.support_status == "trained"]
+    prefix_map = _model_classes_by_prefix()
+    live_models = _collect_live_models()
+
+    # Dynamic honest status matching /api/catalog/crops & /api/registry/crops
+    trained_crops = 0
+    in_testing_crops = 0
+    coming_soon_crops = 0
+    for c in all_crops:
+        pref = CATALOG_TO_MODEL_PREFIX.get(c.crop_key.lower())
+        has_live = bool(pref and prefix_map.get(pref, {}).get("all"))
+        eff = "trained" if has_live else c.support_status
+        if eff == "trained":
+            trained_crops += 1
+        elif eff == "in_testing":
+            in_testing_crops += 1
+        else:
+            coming_soon_crops += 1
+
+    total_disease_classes = sum(m["num_classes"] for m in live_models if m["version_tag"].startswith(("v3.0", "wave6")))
+    total_ai_classes = sum(m["num_classes"] for m in live_models)
 
     active = db.query(ModelVersion).filter(ModelVersion.is_active.is_(True)).first()
     versions = db.query(ModelVersion).order_by(ModelVersion.id.desc()).all()
@@ -200,14 +269,17 @@ def get_model_transparency(db: Session = Depends(get_db)):
 
     return {
         "summary": {
-            "trained_crops": sum(1 for c in all_crops if c.support_status == "trained"),
-            "in_testing_crops": sum(1 for c in all_crops if c.support_status == "in_testing"),
-            "coming_soon_crops": sum(1 for c in all_crops if c.support_status == "coming_soon"),
+            "trained_crops": trained_crops,
+            "in_testing_crops": in_testing_crops,
+            "coming_soon_crops": coming_soon_crops,
             "total_catalog_crops": len(all_crops),
-            "trained_disease_classes": len(trained_links),
+            "trained_disease_classes": total_disease_classes,
+            "total_live_models": len(live_models),
+            "total_ai_classes": total_ai_classes,
             "verified_val_images": active_dv.val_count if active_dv else 0,
             "verified_field_test_images": active_dv.field_test_count if active_dv else 0,
         },
+        "live_models": live_models,
         "active_model": {
             "id": active.id,
             "version_tag": active.version_tag,

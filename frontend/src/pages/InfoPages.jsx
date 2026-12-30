@@ -21,7 +21,7 @@ export function AboutPage() {
             <Cpu size={24} color="var(--color-primary)" />
             <h3 style={{ margin: '10px 0 6px', color: 'var(--color-primary)' }}>EfficientNetV2-S INT8 (ONNX)</h3>
             <p style={{ margin: 0, fontSize: '0.9rem', color: 'var(--color-text-secondary)' }}>
-              Three live ONNX Runtime models covering 65 AI classes: 50 crop-disease classes across 19 crops (v3.0), 7 insect pests (Wave 3), and 8 nutrient deficiencies (Wave 4), with quality & foliage screening checks.
+              13 live INT8 ONNX Runtime models covering 227 real AI classes: 212 crop-disease & healthy classes across 59 crops (v3.0 + Wave 6A–6J), 7 insect pests (Wave 3), and 8 nutrient deficiencies (Wave 4), with quality & foliage screening checks.
             </p>
           </div>
           <div style={{ background: 'var(--color-bg)', padding: 18, borderRadius: 14 }}>
@@ -162,7 +162,7 @@ export function TermsPage() {
         </div>
         <ul style={{ display: 'grid', gap: 10, paddingLeft: 20 }}>
           <li>KRISHI DOCTOR provides AI-assisted crop disease screening for educational and decision-support purposes only. It is not a certified agronomic laboratory diagnosis.</li>
-          <li>Our live AI stack currently supports 50 disease classes across 19 crops, 7 insect pest classes, and 8 nutrient-deficiency screening classes (S, Zn, Cu and YOLO bounding-box detection remain coming soon). Results for unsupported crops or unclear photos should not be relied upon.</li>
+          <li>Our live AI stack currently supports 212 crop-disease & healthy classes across 59 crops (13 INT8 ONNX models), 7 insect pest classes, and 8 nutrient-deficiency screening classes (S, Zn, Cu and YOLO bounding-box detection remain coming soon). Results for unsupported crops or unclear photos should not be relied upon.</li>
           <li>Always verify disease identity and chemical pesticide dosages with a qualified local agricultural officer or Krishi Vigyan Kendra (KVK).</li>
           <li>Do not upload illegal, harmful, or non-agricultural content.</li>
         </ul>
