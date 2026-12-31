@@ -41,7 +41,7 @@ export const CORE_TRANSLATIONS = {
     heroTrust2: '17 भाषाएं (उर्दू और अरबी RTL सहित)',
     heroTrust3: 'सुरक्षित और निःशुल्क जांच',
     heroFloatTitle: 'त्वरित AI जांच',
-    heroFloatSub: '62 फसलें • 227 रोग/स्वस्थ + 7 कीट + 8 पोषक तत्व',
+    heroFloatSub: '65 फसलें • 242 रोग/स्वस्थ + 7 कीट + 8 पोषक तत्व',
 
     featuresEyebrow: 'मुख्य सुविधाएं',
     featuresTitle: 'किसानों के लिए स्मार्ट डिजिटल समाधान',
@@ -66,7 +66,7 @@ export const CORE_TRANSLATIONS = {
 
     cropsEyebrow: 'समर्थित फसलें',
     cropsTitle: 'जिन फसलों के लिए हमारा मॉडल प्रशिक्षित है',
-    cropsSubtitle: 'ईमानदार AI पारदर्शिता: हमारे 14 लाइव INT8 ONNX मॉडल 62 फसलों के 227 रोग/स्वस्थ वर्ग, 7 प्रमुख कीट और 8 पोषक तत्व कमियों (कुल 242 वर्ग) पर प्रशिक्षित हैं। असंगत या धुंधली फोटो कम विश्वास के साथ चिह्नित की जाती है।',
+    cropsSubtitle: 'ईमानदार AI पारदर्शिता: हमारे 15 लाइव INT8 ONNX मॉडल 65 फसलों के 242 रोग/स्वस्थ वर्ग, 7 प्रमुख कीट और 8 पोषक तत्व कमियों (कुल 257 वर्ग) पर प्रशिक्षित हैं। असंगत या धुंधली फोटो कम विश्वास के साथ चिह्नित की जाती है।',
     cropTomato: 'टमाटर (10 श्रेणियां)',
     cropTomatoDesc: 'लेट ब्लाइट, अर्ली ब्लाइट, बैक्टीरियल स्पॉट, लीफ मोल्ड, सेप्टोरिया, स्पाइडर माइट, टारगेट स्पॉट, मोज़ेक वायरस, येलो लीफ कर्ल व स्वस्थ।',
     cropPotato: 'आलू (3 श्रेणियां)',
@@ -274,7 +274,7 @@ export const CORE_TRANSLATIONS = {
     heroTrust2: '17 Languages (incl. Urdu & Arabic RTL)',
     heroTrust3: 'Private & Responsible Guidance',
     heroFloatTitle: 'Quick AI Check',
-    heroFloatSub: '62 Crops • 227 Disease/Healthy + 7 Pests + 8 Nutrients',
+    heroFloatSub: '65 Crops • 242 Disease/Healthy + 7 Pests + 8 Nutrients',
 
     featuresEyebrow: 'Key Features',
     featuresTitle: 'Smart Digital Care Built for Farmers',
@@ -299,7 +299,7 @@ export const CORE_TRANSLATIONS = {
 
     cropsEyebrow: 'Supported Crops',
     cropsTitle: 'Crops Covered by Our Trained Model',
-    cropsSubtitle: 'Honest AI transparency: 14 live INT8 ONNX models cover 227 disease/healthy classes across 62 crops, 7 insect pests, and 8 nutrient deficiencies (242 total classes). Unclear or unsupported crops are flagged.',
+    cropsSubtitle: 'Honest AI transparency: 15 live INT8 ONNX models cover 242 disease/healthy classes across 65 crops, 7 insect pests, and 8 nutrient deficiencies (257 total classes). Unclear or unsupported crops are flagged.',
     cropTomato: 'Tomato (10 classes)',
     cropTomatoDesc: 'Late blight, early blight, bacterial spot, leaf mold, septoria, spider mites, target spot, mosaic virus, yellow leaf curl & healthy.',
     cropPotato: 'Potato (3 classes)',

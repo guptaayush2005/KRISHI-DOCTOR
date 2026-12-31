@@ -178,7 +178,7 @@ def _collect_live_models() -> list[dict]:
         ("wave3-pests-int8-7c", "model/wave3_pests_int8.onnx", "model/wave3_pest_classes.json", None, "Wave 3 Pest Benchmark", "CC BY 4.0", 94.90, None, None),
         ("wave4-nutrients-int8-8c", "model/wave4_nutrients_int8.onnx", "model/wave4_nutrient_classes.json", None, "CoLeaf Nutrient Screener (coffee)", "CC BY 4.0", 84.97, None, None),
     ]
-    for tag in ("wave6a", "wave6b", "wave6c", "wave6d", "wave6e", "wave6f", "wave6g", "wave6h", "wave6i", "wave6j", "wave6k"):
+    for tag in ("wave6a", "wave6b", "wave6c", "wave6d", "wave6e", "wave6f", "wave6g", "wave6h", "wave6i", "wave6j", "wave6k", "wave6l"):
         fn = "wave6b_veg_int8.onnx" if tag == "wave6b" else f"{tag}_crops_int8.onnx"
         specs.append((tag, f"model/{fn}", f"model/{tag}_class_names.json", f"model/{tag}_model_card.json", "Mendeley Data (CC BY 4.0)", "CC BY 4.0", None, None, None))
 

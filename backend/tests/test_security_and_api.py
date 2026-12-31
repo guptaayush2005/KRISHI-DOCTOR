@@ -397,14 +397,14 @@ def test_crop_support_registry_distinguishes_four_capabilities():
     assert client.get("/api/registry/crops/peas").json()["is_chandauli_pilot_crop"] is True
 
 
-def test_all_fourteen_onnx_model_artifacts_present():
+def test_all_fifteen_onnx_model_artifacts_present():
     model_dir = config.PROJECT_ROOT / "model"
     for fn in (
         "v3_effv2s_int8.onnx", "wave3_pests_int8.onnx", "wave4_nutrients_int8.onnx",
         "wave6a_crops_int8.onnx", "wave6b_veg_int8.onnx", "wave6c_crops_int8.onnx",
         "wave6d_crops_int8.onnx", "wave6e_crops_int8.onnx", "wave6f_crops_int8.onnx",
         "wave6g_crops_int8.onnx", "wave6h_crops_int8.onnx", "wave6i_crops_int8.onnx",
-        "wave6j_crops_int8.onnx", "wave6k_crops_int8.onnx",
+        "wave6j_crops_int8.onnx", "wave6k_crops_int8.onnx", "wave6l_crops_int8.onnx",
         "v3_class_names.json", "wave3_pest_classes.json", "wave4_nutrient_classes.json",
         "wave6a_class_names.json", "wave6a_model_card.json",
         "wave6b_class_names.json", "wave6b_model_card.json",
@@ -417,26 +417,27 @@ def test_all_fourteen_onnx_model_artifacts_present():
         "wave6i_class_names.json", "wave6i_model_card.json",
         "wave6j_class_names.json", "wave6j_model_card.json",
         "wave6k_class_names.json", "wave6k_model_card.json",
+        "wave6l_class_names.json", "wave6l_model_card.json",
     ):
         assert (model_dir / fn).is_file(), f"Missing {fn}"
 
 
-def test_wave6k_registry_and_catalog_dynamic_integration():
+def test_wave6l_registry_and_catalog_dynamic_integration():
     from app.database import SessionLocal
     from app.models import CropCatalog
 
-    r_stat = client.get("/api/wave6k/model-status")
+    r_stat = client.get("/api/wave6l/model-status")
     assert r_stat.status_code == 200
     st = r_stat.json()
     assert st["ready"] is True
     assert st["num_classes"] == 15
-    assert st["crops"] == ["black_pepper", "pear", "pearl_millet"]
+    assert st["crops"] == ["lentil", "lettuce", "pomegranate"]
 
     with SessionLocal() as db:
         for k, en, hi, cat in (
-            ("black_pepper", "Black Pepper", "काली मिर्च", "spice_other"),
-            ("pear", "Pear", "नाशपाती", "fruit"),
-            ("pearl_millet", "Pearl Millet (Bajra)", "बाजरा", "food_grain"),
+            ("lentil", "Lentil (Masoor)", "मसूर", "pulse_oilseed"),
+            ("lettuce", "Lettuce", "लेट्यूस", "vegetable"),
+            ("pomegranate", "Pomegranate", "अनार", "fruit"),
         ):
             if not db.query(CropCatalog).filter_by(crop_key=k).first():
                 db.add(CropCatalog(crop_key=k, name_en=en, name_hi=hi, category=cat, support_status="coming_soon"))
@@ -445,22 +446,22 @@ def test_wave6k_registry_and_catalog_dynamic_integration():
     r_cat = client.get("/api/catalog/crops")
     assert r_cat.status_code == 200
     by_key = {c["crop_key"]: c for c in r_cat.json()["crops"]}
-    for k, exp_n in (("black_pepper", 9), ("pear", 2), ("pearl_millet", 4)):
+    for k, exp_n in (("lentil", 4), ("lettuce", 6), ("pomegranate", 5)):
         assert by_key[k]["support_status"] == "trained"
         assert by_key[k]["trained_classes_count"] == exp_n
         reg = client.get(f"/api/registry/crops/{k}").json()
         assert reg["capabilities"]["disease_ai_status"] == "PARTIALLY SUPPORTED"
-        assert reg["disease_model"]["model_version"] == "wave6k-effv2s-int8-15c"
-        assert reg["disease_model"]["val_accuracy_pct"] == 96.51
+        assert reg["disease_model"]["model_version"] == "wave6l-effv2s-int8-15c"
+        assert reg["disease_model"]["val_accuracy_pct"] == 91.48
         assert reg["disease_model"]["field_test_accuracy_pct"] is None
 
     r_tr = client.get("/api/transparency/models")
     assert r_tr.status_code == 200
     tr = r_tr.json()
-    assert tr["summary"]["total_live_models"] == 14
-    assert tr["summary"]["total_ai_classes"] == 242
-    assert tr["summary"]["trained_disease_classes"] == 227
-    assert len(tr["live_models"]) == 14
+    assert tr["summary"]["total_live_models"] == 15
+    assert tr["summary"]["total_ai_classes"] == 257
+    assert tr["summary"]["trained_disease_classes"] == 242
+    assert len(tr["live_models"]) == 15
 
 
 def test_pan_india_spray_timing_and_outbreak_radar(monkeypatch):

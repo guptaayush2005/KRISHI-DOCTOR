@@ -1,20 +1,20 @@
 # AI KISAN DOCTOR / KRISHI DOCTOR — Final Production Status (NEXTAAPX)
 
 > **Updated:** 2026-12-31 • **Live Stack:** Vercel + Render Free (`512 MB` RAM, LRU ONNX Pool) + TiDB Cloud MySQL (TLS)
-> **Live Totals:** **`62 / 77` TRAINED crops (`80.5%`)** • **`15` COMING SOON** • **`242` real AI classes** (`227` disease/healthy + `7` pests + `8` nutrients) across **`14` live `EfficientNetV2-S INT8` ONNX models**!
+> **Live Totals:** **`65 / 77` TRAINED crops (`84.4%`)** • **`12` COMING SOON** • **`257` real AI classes** (`242` disease/healthy + `7` pests + `8` nutrients) across **`15` live `EfficientNetV2-S INT8` ONNX models**!
 
 ---
 
 ## 1. Live URLs & Infrastructure
 - **Frontend (Vercel):** https://krishi-doctor-sigma.vercel.app (`/crops`, `/unified-scan`, `/transparency`, `/scan`, `/pests`, `/nutrients`)
 - **Backend (Render Free Docker):** https://krishi-doctor-api-849y.onrender.com (Service ID: `srv-dcmfng6i0phs738cfh40`)
-- **Memory Protection:** `backend/app/onnx_pool.py` bounded LRU session pool (`KD_MAX_ORT_SESSIONS=3`, `KD_ONNX_THREADS=2`) keeps Render Free `512 MB` safe across all 14 ONNX models.
+- **Memory Protection:** `backend/app/onnx_pool.py` bounded LRU session pool (`KD_MAX_ORT_SESSIONS=3`, `KD_ONNX_THREADS=2`) keeps Render Free `512 MB` safe across all 15 ONNX models.
 - **Database:** TiDB Cloud MySQL (TLS, `utf8mb4`, `45` tables, `172` indexes, `48` FKs). Live schema NOT stamped via Alembic yet (awaiting verified backup + explicit approval).
 - **GitHub:** https://github.com/guptaayush2005/KRISHI-DOCTOR
 
 ---
 
-## 2. All 14 Live `EfficientNetV2-S INT8` ONNX Models (100% Real Data, Zero Fabricated Metrics)
+## 2. All 15 Live `EfficientNetV2-S INT8` ONNX Models (100% Real Data, Zero Fabricated Metrics)
 
 | Model | Artifact | Classes | Crops Covered | INT8 Val Top-1 | Macro F1 | External `field_test` | Size | License |
 |---|---|---:|---|---:|---:|---|---:|---|
@@ -32,6 +32,7 @@
 | `wave6i-effv2s-int8-4c` | `wave6i_crops_int8.onnx` | 4 | Rubber (4) *(single-garden dataset)* | 100.00% | 100.00% | Pending (`null`) | 23.26 MB | CC BY 4.0 |
 | `wave6j-effv2s-int8-9c` | `wave6j_crops_int8.onnx` | 9 | Garlic (2), Tulsi (4), Barley (3) | 99.56% | 99.63% | Pending (`null`) | 23.27 MB | CC BY 4.0 |
 | `wave6k-effv2s-int8-15c` | `wave6k_crops_int8.onnx` | 15 | Pearl Millet/Bajra (4), Black Pepper (9), Pear (2) | 96.51% | 94.56% | Pending (`null`) | 23.27 MB | CC BY 4.0 |
+| `wave6l-effv2s-int8-15c` | `wave6l_crops_int8.onnx` | 15 | Lentil/Masoor (4), Lettuce (6), Pomegranate (5) | 91.48% | 81.20%* | Pending (`null`) | 25.51 MB | CC BY 4.0 / Apache-2.0 |
 
 **Quantization Recipe (`CAND_A`):** Dynamic `QUInt8` (`per_channel=False`) excluding first `8` and last `4` Conv nodes — preserves accuracy (`0.00%` to `-0.26%` drop vs FP32 on most waves) at `~23.3 MB` & `~76–87 ms/img` CPU.
 
@@ -47,12 +48,13 @@
   - `Wave 6G` `Aloe_vera___Sunburn` (`65.5%` F1).
   - `Wave 6I` `Rubber` (`100.0%` val): single-garden collection — multi-farm `field_test` needed.
   - `Wave 6K` `Pearl_millet` (`Downy_mildew` & `healthy`: n=6 val each; `Leaf_blight` skipped n=9 raw) & `Pear___diseased` (`70.0%` F1, n=10 val).
-- **15 Remaining `COMING SOON` Crops** (clean, non-augmented `CC BY 4.0` leaf-disease datasets not yet available/verified):
+  - `Wave 6L` `NO_DW_Q8_16` excluded 30 depthwise (`group>1`) + first 16 + last 4 Conv nodes to prevent dynamic INT8 collapse (`55.14% -> 91.48%`, `FP32: 94.21%`). `Pomegranate`: `98.3%–100.0%` F1; `Lentil`: `84.5%–94.2%` F1; `Lettuce` diseased classes have small raw support (`n=15–30`, `Wilt_and_leaf_blight` skipped `n=6` raw).
+- **12 Remaining `COMING SOON` Crops** (clean, non-augmented `CC BY 4.0` leaf-disease datasets not yet available/verified):
   - **Food Grains (3):** Oats, Finger Millet (Ragi), Rye
-  - **Vegetables (4):** Lettuce, Carrot, Beetroot, Sweet Potato *(unlabeled raw)*
-  - **Fruits (2):** Pomegranate *(only 4 imgs/class)*, Muskmelon
+  - **Vegetables (3):** Carrot, Beetroot, Sweet Potato *(unlabeled raw)*
+  - **Fruits (1):** Muskmelon
   - **Cash Crops (2):** Tobacco, Cocoa *(Roboflow augmented)*
-  - **Pulses (2):** Chickpea (Chana — last Priority-12 crop), Lentil *(unlabeled Telegram photos)*
+  - **Pulses (1):** Chickpea (Chana — last Priority-12 crop)
   - **Spices (2):** Ginger, Cardamom
 
 ---

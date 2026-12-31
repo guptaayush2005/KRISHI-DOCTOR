@@ -207,7 +207,7 @@ export default function HomePage() {
               <span className="icon-box" style={{ flexShrink: 0 }}><Camera size={22} /></span>
               <div>
                 <strong style={{ display: 'block', color: 'var(--color-primary)' }}>{hi ? '1. फसल रोग जांच' : '1. Crop Disease'}</strong>
-                <small style={{ color: 'var(--color-text-secondary)' }}>{hi ? '62 फसलें • 227 रोग/स्वस्थ वर्ग' : '62 crops • 227 disease/healthy classes'}</small>
+                <small style={{ color: 'var(--color-text-secondary)' }}>{hi ? '65 फसलें • 242 रोग/स्वस्थ वर्ग' : '65 crops • 242 disease/healthy classes'}</small>
               </div>
             </Link>
             <Link to="/pests" className="card" style={{ display: 'flex', alignItems: 'center', gap: 14, padding: 18, borderColor: 'var(--color-primary-border)' }}>
