@@ -709,8 +709,8 @@ def test_wave6d_registry_and_catalog_dynamic_integration():
         reg = client.get(f"/api/registry/crops/{k}").json()
         assert reg["capabilities"]["disease_ai_status"] == "PARTIALLY SUPPORTED"
         assert reg["disease_model"]["model_version"] == "wave6d-effv2s-int8-12c"
-        assert reg["disease_model"]["val_accuracy_pct"] == 99.52
-        assert reg["disease_model"]["field_test_accuracy_pct"] == 42.11
+        assert reg["disease_model"]["val_accuracy_pct"] == 98.89
+        assert reg["disease_model"]["field_test_accuracy_pct"] == 57.89
 
 
 def test_wave6c_registry_and_catalog_dynamic_integration():
@@ -787,8 +787,8 @@ def test_wave6b_registry_and_catalog_dynamic_integration():
         reg = client.get(f"/api/registry/crops/{k}").json()
         assert reg["capabilities"]["disease_ai_status"] == "PARTIALLY SUPPORTED"
         assert reg["disease_model"]["model_version"] == "wave6b-effv2s-int8-40c"
-        assert reg["disease_model"]["val_accuracy_pct"] == 92.96
-        assert reg["disease_model"]["field_test_accuracy_pct"] == 51.89
+        assert reg["disease_model"]["val_accuracy_pct"] == 90.89
+        assert reg["disease_model"]["field_test_accuracy_pct"] == 67.92
 
 
 def test_onnx_lru_pool_evicts_oldest_session():

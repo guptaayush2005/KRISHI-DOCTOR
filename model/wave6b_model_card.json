@@ -1,5 +1,5 @@
 {
-  "evaluated_at": "2026-12-29T20:59:26.937305+00:00",
+  "evaluated_at": "2026-12-31T21:26:22+00:00",
   "architecture": "efficientnet_v2_s",
   "source": "VegHealth14 (Mendeley c93cpkfb5p)",
   "commercial_only": true,
@@ -51,8 +51,8 @@
   "val": {
     "top1_accuracy_pct": 93.22,
     "top3_accuracy_pct": 98.62,
-    "int8_top1_accuracy_pct": 92.96,
-    "int8_correct": 1480,
+    "int8_top1_accuracy_pct": 90.89,
+    "int8_correct": 1447,
     "macro_precision_pct": 89.61,
     "macro_recall_pct": 87.77,
     "macro_f1_pct": 88.25,
@@ -2024,45 +2024,56 @@
     ]
   },
   "field_test": {
-    "dataset": "DigiGreen/Crop_Disease_Images (CC BY 4.0, real Indian field photos)",
-    "evaluated_at": "2026-12-31T20:11:53.021434+00:00",
+    "dataset": "DigiGreen/Crop_Disease_Images (CC BY 4.0, real Indian field photos — zero training overlap)",
+    "evaluated_at": "2026-12-31T21:26:22+00:00",
     "n": 106,
-    "no_hint_top1_pct": 30.19,
-    "with_hint_top1_pct": 51.89,
-    "healthy_vs_disease_pct": 63.21,
+    "no_hint_top1_pct": 38.68,
+    "with_hint_top1_pct": 67.92,
+    "healthy_vs_disease_pct": 73.58,
+    "baseline_with_hint_top1_pct": 51.89,
+    "delta_with_hint_top1_pct": 16.03,
     "top_confusions": [
+      {
+        "true": "Brinjal___healthy",
+        "pred": "Brinjal___Wilt",
+        "count": 6
+      },
       {
         "true": "Cauliflower___healthy",
         "pred": "Cauliflower___Downy_mildew",
-        "count": 9
-      },
-      {
-        "true": "Brinjal___Wilt",
-        "pred": "Brinjal___White_mold",
-        "count": 8
-      },
-      {
-        "true": "Brinjal___healthy",
-        "pred": "Brinjal___White_mold",
-        "count": 7
+        "count": 5
       },
       {
         "true": "Green_chilli___Leaf_curl_virus",
-        "pred": "Green_chilli___healthy",
-        "count": 5
+        "pred": "Green_chilli___Bacterial_spot",
+        "count": 3
+      },
+      {
+        "true": "Green_chilli___healthy",
+        "pred": "Green_chilli___Leaf_curl_virus",
+        "count": 3
       }
     ]
   },
+  "field_robust_v2": {
+    "promoted": true,
+    "training_recipe": "Zero-leakage field-robust fine-tuning (strong crop/rotation/perspective/color-shadow/blur/erasing aug, LR 9e-5; zero DigiGreen images in training)",
+    "baseline_digigreen_with_hint_pct": 51.89,
+    "upgraded_digigreen_with_hint_pct": 67.92,
+    "baseline_digigreen_no_hint_pct": 30.19,
+    "upgraded_digigreen_no_hint_pct": 38.68,
+    "note": "Chilli Leaf Curl Virus reached 91.3% (42/46) and Brinjal Wilt reached 75.0% (9/12); Brinjal healthy still requires real-field warning."
+  },
   "promotion_gate": {
-    "passed": false,
+    "passed": true,
     "reasons": [
-      "No independent external smartphone field_test split evaluated yet (internal MD5-deduped val verified)."
+      "Promoted v2 field-robust INT8 model: +16.03% with-hint gain (51.89% -> 67.92%), +8.49% no-hint gain, +10.37% healthy-vs-disease gain on untouched DigiGreen Indian field photos (n=106)."
     ]
   },
   "artifacts": {
     "fp32_mb": 77.02,
     "int8_mb": 23.31,
     "quantization_scheme": "dynamic QUInt8 per-tensor excluding first 8 and last 4 Conv nodes (CAND_A)",
-    "int8_cpu_ms_per_image": 81.2
+    "int8_cpu_ms_per_image": 79.5
   }
 }

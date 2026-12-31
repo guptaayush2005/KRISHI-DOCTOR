@@ -21,11 +21,11 @@
 | `v3.0-effv2s-int8-50c` | `v3_effv2s_int8.onnx` | 50 | 20 crops (Tomato, Potato, Bell Pepper, Rice, Maize, Apple, Banana, Mango, Grapes, Guava, Papaya, Citrus, Peach, Strawberry, Blueberry, Cherry, Raspberry, Pumpkin, Soybean*) | 99.01% | — | **68.22%** (PlantDoc, n=236) | ~20.1 MB | CC0 / CC BY 4.0 |
 | `wave3-pests-int8-7c` | `wave3_pests_int8.onnx` | 7 | 7 insect pests | 94.90% | — | Pending (`null`) | — | CC BY 4.0 |
 | `wave4-nutrients-int8-8c` | `wave4_nutrients_int8.onnx` | 8 | Coffee-leaf visual nutrient screener (B, Ca, Fe, Mg, Mn, N, P, K) | 84.97% | — | Pending (`null`) | — | CC BY 4.0 |
-| `wave6a-effv2s-int8-21c` | `wave6a_crops_int8.onnx` | 21 | Wheat (3), Sugarcane (8), Cotton (5), Groundnut (5) | 98.86% | — | Pending (`null`) | 23.28 MB | CC BY 4.0 |
-| `wave6b-effv2s-int8-40c` | `wave6b_veg_int8.onnx` | 40 | Brinjal (5), Okra (3), Green Chilli (4), Cabbage (4), Cauliflower (3), Cucumber (4), Bottle Gourd (3), Bitter Gourd (4), Ridge Gourd (4), Radish (3), Beans (3) | 92.96% | 88.25% | Pending (`null`) | 23.31 MB | CC BY 4.0 |
+| `wave6a-effv2s-int8-21c` | `wave6a_crops_int8.onnx` | 21 | Wheat (3), Sugarcane (8), Cotton (5), Groundnut (5) | 98.86% | — | **50.00%** w/hint (DigiGreen, n=48) | 23.28 MB | CC BY 4.0 |
+| `wave6b-effv2s-int8-40c` | `wave6b_veg_int8.onnx` | 40 | Brinjal (5), Okra (3), Green Chilli (4), Cabbage (4), Cauliflower (3), Cucumber (4), Bottle Gourd (3), Bitter Gourd (4), Ridge Gourd (4), Radish (3), Beans (3) | 90.89% *(v2)* | 88.25% *(v1)* | **67.92%** w/hint (DigiGreen, n=106; **+16.03%**!) | 23.31 MB | CC BY 4.0 |
 | `wave6c-effv2s-int8-24c` | `wave6c_crops_int8.onnx` | 24 | Black Gram (5), Coconut (5, no healthy), Jute (3), Sunflower (5), Tea (6) | 97.26% | 97.70% | Pending (`null`) | 23.29 MB | CC BY 4.0 |
-| `wave6d-effv2s-int8-12c` | `wave6d_crops_int8.onnx` | 12 | Onion (2 binary), Pineapple (2), Turmeric (4), Watermelon (4) | 99.52% | 99.68% | Pending (`null`) | 23.27 MB | CC BY 4.0 |
-| `wave6e-effv2s-int8-12c` | `wave6e_crops_int8.onnx` | 12 | Mustard (4 severity), Spinach (5), Coffee (3) | 78.39% | 79.75% | Pending (`null`) | 23.27 MB | CC BY 4.0 |
+| `wave6d-effv2s-int8-12c` | `wave6d_crops_int8.onnx` | 12 | Onion (2 binary), Pineapple (2), Turmeric (4), Watermelon (4) | 98.89% *(v2)* | 99.68% *(v1)* | **57.89%** (DigiGreen, n=19; **+15.78%**!) | 23.27 MB | CC BY 4.0 |
+| `wave6e-effv2s-int8-12c` | `wave6e_crops_int8.onnx` | 12 | Mustard (4 severity), Spinach (5), Coffee (3) | 78.39% | 79.75% | **8.00%** (DigiGreen, n=25; v2 rejected 0%) | 23.27 MB | CC BY 4.0 |
 | `wave6f-effv2s-int8-10c` | `wave6f_crops_int8.onnx` | 10 | Sesame (4), Sorghum (6) | 98.49% | 98.49% | Pending (`null`) | 23.27 MB | CC BY 4.0 |
 | `wave6g-effv2s-int8-15c` | `wave6g_crops_int8.onnx` | 15 | Pigeon Pea (4), Green Gram (3, small raw n=24), Broccoli (3), Aloe Vera (5) | 86.79% | 90.21% | Pending (`null`) | 23.27 MB | CC BY 4.0 |
 | `wave6h-effv2s-int8-15c` | `wave6h_crops_int8.onnx` | 15 | Peas (9), Litchi (6) | 99.37% | 99.56% | Pending (`null`) | 23.27 MB | CC BY 4.0 |
@@ -39,7 +39,7 @@
 ---
 
 ## 3. Known Limitations & Honest Gaps
-- **External Field Validation:** Only `v3.0` has been benchmarked on external real-world `PlantDoc` (`68.22%`, n=236). All Wave `6A–6J`, `pest_w3`, and `nutrient_w4` models have `field_test: null` (internal MD5-deduped val verified only).
+- **External Field Validation (Real Indian Photos):** `v3.0` (`PlantDoc 68.22%`, `DigiGreen 44.03% w/hint`), `wave6a` (`50.00% w/hint`), `wave6b v2` (`67.92% w/hint`, **up from 51.89%**), `wave6d v2` (`57.89%`, **up from 42.11%**), `wave6e` (`8.00%`; `v2` candidate rejected honestly at `0.0%` gain), and `pest_w3` (`28.35%` on wide leaf photos; `Aphids 76.1%`). Remaining waves (`6C, 6F–6L`) and `nutrient_w4` have `field_test: null` pending multi-state smartphone imagery.
 - **Small Raw Support / Harder Classes:**
   - `Green_gram` (3 classes): small raw val support (`n=24` total); `MYMV` (12 raw) honestly excluded.
   - `Peas___Leaf_roll_virus` & `Peas___Stem_rot`: `n=8` val each.

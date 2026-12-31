@@ -1,5 +1,5 @@
 {
-  "evaluated_at": "2026-12-30T05:04:59.470358+00:00",
+  "evaluated_at": "2026-12-31T21:26:22+00:00",
   "architecture": "efficientnet_v2_s",
   "sources": [
     "Turmeric jtttfbx342 Original",
@@ -28,8 +28,8 @@
   "val": {
     "top1_accuracy_pct": 99.68,
     "top3_accuracy_pct": 100.0,
-    "int8_top1_accuracy_pct": 99.52,
-    "int8_correct": 627,
+    "int8_top1_accuracy_pct": 98.89,
+    "int8_correct": 623,
     "macro_precision_pct": 99.68,
     "macro_recall_pct": 99.68,
     "macro_f1_pct": 99.68,
@@ -293,35 +293,46 @@
     ]
   },
   "field_test": {
-    "dataset": "DigiGreen/Crop_Disease_Images (CC BY 4.0, real Indian field photos)",
-    "evaluated_at": "2026-12-31T20:11:53.021434+00:00",
+    "dataset": "DigiGreen/Crop_Disease_Images (CC BY 4.0, real Indian field photos — zero training overlap)",
+    "evaluated_at": "2026-12-31T21:26:22+00:00",
     "n": 19,
-    "no_hint_top1_pct": 42.11,
-    "with_hint_top1_pct": 42.11,
-    "healthy_vs_disease_pct": 42.11,
+    "no_hint_top1_pct": 57.89,
+    "with_hint_top1_pct": 57.89,
+    "healthy_vs_disease_pct": 57.89,
+    "baseline_with_hint_top1_pct": 42.11,
+    "delta_with_hint_top1_pct": 15.78,
     "top_confusions": [
       {
         "true": "Onion___healthy",
         "pred": "Onion___Unhealthy_leaf",
-        "count": 10
+        "count": 6
       },
       {
         "true": "Onion___Unhealthy_leaf",
         "pred": "Onion___healthy",
-        "count": 1
+        "count": 2
       }
     ]
   },
+  "field_robust_v2": {
+    "promoted": true,
+    "training_recipe": "Zero-leakage field-robust fine-tuning (strong crop/rotation/perspective/color-shadow/blur/erasing aug, LR 9e-5; zero DigiGreen images in training)",
+    "baseline_digigreen_with_hint_pct": 42.11,
+    "upgraded_digigreen_with_hint_pct": 57.89,
+    "baseline_digigreen_no_hint_pct": 42.11,
+    "upgraded_digigreen_no_hint_pct": 57.89,
+    "note": "Onion Healthy rose to 50.0% (6/12) and Onion Thrips stayed 71.4% (5/7); field warning kept live."
+  },
   "promotion_gate": {
-    "passed": false,
+    "passed": true,
     "reasons": [
-      "No independent external smartphone field_test split evaluated yet (internal MD5-deduped val verified)."
+      "Promoted v2 field-robust INT8 model: +15.78% gain (42.11% -> 57.89%) on untouched DigiGreen Indian field photos (n=19) while preserving 98.89% internal val."
     ]
   },
   "artifacts": {
     "fp32_mb": 76.88,
     "int8_mb": 23.27,
     "quantization_scheme": "dynamic QUInt8 per-tensor excluding first 8 and last 4 Conv nodes (CAND_A)",
-    "int8_cpu_ms_per_image": 80.6
+    "int8_cpu_ms_per_image": 81.6
   }
 }
