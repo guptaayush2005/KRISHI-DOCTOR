@@ -73,7 +73,8 @@ export default function HomePage() {
     };
   }, [language]);
   const showApkDownload = !isNativeApp();
-  const apkUrl = '/downloads/krishi-doctor.apk';
+  const apkUrl = '/downloads/krishi-doctor-v2.0.apk';
+  const apkLegacyUrl = '/downloads/krishi-doctor.apk';
   const mandiBtnLabel =
     language === 'ar'
       ? 'أسعار السوق والبرامج الحكومية'
@@ -137,7 +138,7 @@ export default function HomePage() {
               {showApkDownload && (
                 <a
                   href={apkUrl}
-                  download="KRISHI-DOCTOR.apk"
+                  download="KRISHI-DOCTOR-v2.0.apk"
                   className="btn btn-outline btn-lg"
                   style={{ borderColor: 'var(--color-primary)', color: 'var(--color-primary)' }}
                 >
@@ -446,8 +447,8 @@ export default function HomePage() {
                     : 'Direct camera leaf scanning, live expert chat, weather alerts, and offline saved reports — download the official APK directly from this website.'}
                 </p>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, fontSize: '0.82rem', color: 'var(--color-primary)', fontWeight: 600 }}>
-                  <span className="badge badge-healthy">v1.0</span>
-                  <span className="badge badge-healthy">~13 MB</span>
+                  <span className="badge badge-healthy">v2.0.0</span>
+                  <span className="badge badge-healthy">12.8 MB</span>
                   <span className="badge badge-healthy">Android 8.0+</span>
                   <span className="badge badge-healthy">{hi ? 'मुफ़्त' : 'Free'}</span>
                 </div>
@@ -456,12 +457,19 @@ export default function HomePage() {
               <div style={{ display: 'grid', gap: 12, justifyItems: 'start' }}>
                 <a
                   href={apkUrl}
-                  download="KRISHI-DOCTOR.apk"
+                  download="KRISHI-DOCTOR-v2.0.apk"
                   className="btn btn-primary btn-lg"
                   style={{ width: '100%', justifyContent: 'center' }}
                 >
                   <Download size={20} />
-                  <span>{hi ? 'APK डाउनलोड करें (KRISHI-DOCTOR.apk)' : 'Download APK (KRISHI-DOCTOR.apk)'}</span>
+                  <span>{hi ? 'APK v2.0 डाउनलोड करें (KRISHI-DOCTOR-v2.0.apk)' : 'Download APK v2.0 (KRISHI-DOCTOR-v2.0.apk)'}</span>
+                </a>
+                <a
+                  href={apkLegacyUrl}
+                  download="KRISHI-DOCTOR-v1.0.apk"
+                  style={{ fontSize: '0.78rem', color: 'var(--color-text-muted)', textDecoration: 'underline' }}
+                >
+                  {hi ? 'पुराना संस्करण डाउनलोड करें (v1.0)' : 'Download previous version (v1.0)'}
                 </a>
                 <div
                   style={{
