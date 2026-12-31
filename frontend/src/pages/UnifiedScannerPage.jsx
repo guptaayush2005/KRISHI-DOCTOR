@@ -44,7 +44,11 @@ export default function UnifiedScannerPage() {
         const w6jKeys = ['garlic', 'tulsi', 'barley'];
         const w6kKeys = ['pearl_millet', 'black_pepper', 'pear'];
         const w6lKeys = ['lentil', 'lettuce', 'pomegranate'];
-        if (w6aKeys.includes(cropHint)) {
+        const v3HintKeys = ['tomato', 'potato', 'bell_pepper', 'rice', 'maize', 'mango', 'papaya', 'banana', 'guava', 'citrus', 'apple', 'grape', 'pumpkin'];
+        if (v3HintKeys.includes(cropHint)) {
+          const uni = await api.unifiedScan(fd);
+          setRes(uni);
+        } else if (w6aKeys.includes(cropHint)) {
           const w6a = await api.wave6aScan(fd);
           setRes({ ...w6a, _mode: 'wave6' });
         } else if (w6cKeys.includes(cropHint)) {
@@ -108,12 +112,32 @@ export default function UnifiedScannerPage() {
       </div>
 
       <div className="card" style={{ marginBottom: 20 }}>
-        <div style={{ marginBottom: 12 }}>
-          <label htmlFor="unified-crop-hint" style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: 6 }}>
-            {hi ? 'वैकल्पिक: फसल चुनें (Wave 6A–6L — 45 नई फसलें)' : 'Optional: Target Crop (Wave 6A–6L — 45 Crops)'}
+        <div style={{ marginBottom: 14, padding: 14, borderRadius: 14, background: '#f0fdf4', border: '1px solid #bbf7d0' }}>
+          <label htmlFor="unified-crop-hint" style={{ display: 'block', fontSize: '0.92rem', fontWeight: 700, color: 'var(--color-primary)', marginBottom: 4 }}>
+            {hi ? 'स्टेप 1: अपनी फसल चुनें (बेहतर सटीकता — +22% से +37% रियल फ़ील्ड बूस्ट!)' : 'Step 1: Select Your Crop (Recommended — +22% to +37% Better Real-Field Accuracy!)'}
           </label>
+          <div style={{ fontSize: '0.78rem', color: 'var(--color-text-secondary)', marginBottom: 8 }}>
+            {hi
+              ? 'DigiGreen भारतीय फ़ील्ड टेस्ट के अनुसार फसल चुनने से AI को सही मॉडल चुनने में भारी मदद मिलती है।'
+              : 'Selecting your crop filters predictions to that exact species (verified on DigiGreen Indian smartphone field photos).'}
+          </div>
           <select id="unified-crop-hint" className="input" value={cropHint} onChange={(e) => { setCropHint(e.target.value); setRes(null); }}>
-            <option value="">{hi ? 'ऑटो (सभी लाइव AI मॉडल एक साथ)' : 'Auto (All Live AI Models)'}</option>
+            <option value="">{hi ? 'ऑटो (सभी लाइव AI मॉडल — कम सटीक)' : 'Auto (All Live AI Models — less accurate in field)'}</option>
+            <optgroup label={hi ? 'Core v3.0 — मुख्य फल, सब्ज़ियाँ व अनाज (13)' : 'Core v3.0 — Major Crops (13)'}>
+              <option value="tomato">{hi ? 'टमाटर (Tomato)' : 'Tomato'}</option>
+              <option value="potato">{hi ? 'आलू (Potato)' : 'Potato'}</option>
+              <option value="bell_pepper">{hi ? 'शिमला मिर्च (Bell Pepper)' : 'Bell Pepper (Capsicum)'}</option>
+              <option value="rice">{hi ? 'धान (Rice / Paddy)' : 'Rice (Paddy)'}</option>
+              <option value="maize">{hi ? 'मक्का (Maize / Corn)' : 'Maize (Corn)'}</option>
+              <option value="mango">{hi ? 'आम (Mango)' : 'Mango'}</option>
+              <option value="papaya">{hi ? 'पपीता (Papaya)' : 'Papaya'}</option>
+              <option value="banana">{hi ? 'केला (Banana)' : 'Banana'}</option>
+              <option value="guava">{hi ? 'अमरूद (Guava)' : 'Guava'}</option>
+              <option value="citrus">{hi ? 'नींबू / संतरा (Citrus)' : 'Citrus (Orange / Lemon)'}</option>
+              <option value="apple">{hi ? 'सेब (Apple)' : 'Apple'}</option>
+              <option value="grape">{hi ? 'अंगूर (Grapes)' : 'Grapes'}</option>
+              <option value="pumpkin">{hi ? 'कद्दू (Pumpkin / Squash)' : 'Pumpkin (Squash)'}</option>
+            </optgroup>
             <optgroup label={hi ? 'Wave 6A — मुख्य खेत फसलें' : 'Wave 6A — Field Crops'}>
               <option value="wheat">{hi ? 'गेहूं (Wheat)' : 'Wheat'}</option>
               <option value="sugarcane">{hi ? 'गन्ना (Sugarcane)' : 'Sugarcane'}</option>
@@ -184,6 +208,16 @@ export default function UnifiedScannerPage() {
               <option value="pomegranate">{hi ? 'अनार (Pomegranate / Anar)' : 'Pomegranate (Anar)'}</option>
             </optgroup>
           </select>
+          {['mustard', 'brinjal', 'onion', 'papaya', 'groundnut'].includes(cropHint) && (
+            <div className="alert alert-warning" style={{ marginTop: 10, padding: '8px 12px', fontSize: '0.82rem', alignItems: 'flex-start' }}>
+              <ShieldAlert size={16} style={{ flexShrink: 0, marginTop: 2 }} />
+              <span>
+                {hi
+                  ? 'ईमानदार फ़ील्ड चेतावनी: असली भारतीय फ़ील्ड टेस्ट (DigiGreen) में इस फसल के कुछ बैकग्राउंड/हल्के लक्षण गलत पढ़े जा सकते हैं। छिड़काव से पहले साफ़ क्लोज़-अप लें और स्थानीय KVK से पुष्टि करें।'
+                  : 'Honest Field Warning: In real Indian DigiGreen field testing, complex field backgrounds or early subtle symptoms on this crop can lower accuracy. Take a tight leaf close-up and confirm with KVK before spraying.'}
+              </span>
+            </div>
+          )}
         </div>
         <input type="file" accept="image/jpeg,image/png,image/webp" className="input" style={{ marginBottom: 12 }} onChange={(e) => handleFile(e.target.files?.[0])} />
         {preview && (

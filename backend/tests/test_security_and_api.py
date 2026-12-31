@@ -675,7 +675,7 @@ def test_wave6e_registry_and_catalog_dynamic_integration():
         assert reg["capabilities"]["disease_ai_status"] == "PARTIALLY SUPPORTED"
         assert reg["disease_model"]["model_version"] == "wave6e-effv2s-int8-12c"
         assert reg["disease_model"]["val_accuracy_pct"] == 78.39
-        assert reg["disease_model"]["field_test_accuracy_pct"] is None
+        assert reg["disease_model"]["field_test_accuracy_pct"] == 8.0
 
 
 def test_wave6d_registry_and_catalog_dynamic_integration():
@@ -710,7 +710,7 @@ def test_wave6d_registry_and_catalog_dynamic_integration():
         assert reg["capabilities"]["disease_ai_status"] == "PARTIALLY SUPPORTED"
         assert reg["disease_model"]["model_version"] == "wave6d-effv2s-int8-12c"
         assert reg["disease_model"]["val_accuracy_pct"] == 99.52
-        assert reg["disease_model"]["field_test_accuracy_pct"] is None
+        assert reg["disease_model"]["field_test_accuracy_pct"] == 42.11
 
 
 def test_wave6c_registry_and_catalog_dynamic_integration():
@@ -788,7 +788,7 @@ def test_wave6b_registry_and_catalog_dynamic_integration():
         assert reg["capabilities"]["disease_ai_status"] == "PARTIALLY SUPPORTED"
         assert reg["disease_model"]["model_version"] == "wave6b-effv2s-int8-40c"
         assert reg["disease_model"]["val_accuracy_pct"] == 92.96
-        assert reg["disease_model"]["field_test_accuracy_pct"] is None
+        assert reg["disease_model"]["field_test_accuracy_pct"] == 51.89
 
 
 def test_onnx_lru_pool_evicts_oldest_session():
@@ -843,4 +843,4 @@ def test_wave6a_registry_and_catalog_dynamic_integration():
         assert reg["capabilities"]["disease_ai_status"] == "PARTIALLY SUPPORTED"
         assert reg["disease_model"]["model_version"] == "wave6a-effv2s-int8-21c"
         assert reg["disease_model"]["val_accuracy_pct"] == 98.86
-        assert reg["disease_model"]["field_test_accuracy_pct"] is None
+        assert reg["disease_model"]["field_test_accuracy_pct"] == 50.0

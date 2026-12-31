@@ -63,6 +63,18 @@ export default function PestScannerPage() {
         </p>
       </div>
 
+      <div className="alert alert-warning" style={{ marginBottom: 14, alignItems: 'flex-start' }}>
+        <AlertTriangle size={18} style={{ flexShrink: 0, marginTop: 2 }} />
+        <div style={{ fontSize: '0.88rem', lineHeight: 1.45 }}>
+          <strong>{hi ? 'महत्वपूर्ण: कीट की बिल्कुल पास से (Close-up Macro) फोटो लें!' : 'Important: Upload a Close-Up Macro Photo of the Insect!'}</strong>
+          <div style={{ marginTop: 3 }}>
+            {hi
+              ? 'यह मॉडल कीट के पास से लिए गए क्लोज़-अप पर बना है। दूर से ली गई पत्ती की फोटो पर थ्रिप्स/मकड़ी/सफ़ेद मक्खी मिस हो सकते हैं (असली भारतीय फ़ील्ड टेस्ट DigiGreen, n=127: कुल 28.35% • माहू/Aphids 76.1%)।'
+              : 'Trained on insect macro close-ups. Wide leaf photos miss thrips, spider mites, and whiteflies (verified DigiGreen Indian field_test, n=127: overall 28.35% • Aphids 76.1%).'}
+          </div>
+        </div>
+      </div>
+
       {statusInfo && (
         <div className="alert alert-info" style={{ marginBottom: 18 }}>
           <Info size={18} style={{ flexShrink: 0 }} />

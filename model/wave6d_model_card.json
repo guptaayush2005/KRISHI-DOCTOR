@@ -292,7 +292,26 @@
       ]
     ]
   },
-  "field_test": null,
+  "field_test": {
+    "dataset": "DigiGreen/Crop_Disease_Images (CC BY 4.0, real Indian field photos)",
+    "evaluated_at": "2026-12-31T20:11:53.021434+00:00",
+    "n": 19,
+    "no_hint_top1_pct": 42.11,
+    "with_hint_top1_pct": 42.11,
+    "healthy_vs_disease_pct": 42.11,
+    "top_confusions": [
+      {
+        "true": "Onion___healthy",
+        "pred": "Onion___Unhealthy_leaf",
+        "count": 10
+      },
+      {
+        "true": "Onion___Unhealthy_leaf",
+        "pred": "Onion___healthy",
+        "count": 1
+      }
+    ]
+  },
   "promotion_gate": {
     "passed": false,
     "reasons": [

@@ -174,15 +174,15 @@ def _collect_live_models() -> list[dict]:
     out = []
     # Core v3.0, Wave 3 pests, Wave 4 nutrients
     specs = [
-        ("v3.0-effv2s-int8-50c", "model/v3_effv2s_int8.onnx", "model/v3_class_names.json", None, "PlantVillage + PlantDoc + Wave 2", "CC0 / CC BY 4.0", 99.01, None, 68.22),
-        ("wave3-pests-int8-7c", "model/wave3_pests_int8.onnx", "model/wave3_pest_classes.json", None, "Wave 3 Pest Benchmark", "CC BY 4.0", 94.90, None, None),
-        ("wave4-nutrients-int8-8c", "model/wave4_nutrients_int8.onnx", "model/wave4_nutrient_classes.json", None, "CoLeaf Nutrient Screener (coffee)", "CC BY 4.0", 84.97, None, None),
+        ("v3.0-effv2s-int8-50c", "model/v3_effv2s_int8.onnx", "model/v3_class_names.json", None, "PlantVillage + PlantDoc + Wave 2", "CC0 / CC BY 4.0", 99.01, None, 68.22, "PlantDoc: 68.22% (n=236) • DigiGreen IN: 44.03% w/hint (11.94% no-hint, n=134)"),
+        ("wave3-pests-int8-7c", "model/wave3_pests_int8.onnx", "model/wave3_pest_classes.json", None, "Wave 3 Pest Benchmark", "CC BY 4.0", 94.90, None, 28.35, "DigiGreen IN: 28.35% (n=127; Aphids 76.1%, close-up macro required)"),
+        ("wave4-nutrients-int8-8c", "model/wave4_nutrients_int8.onnx", "model/wave4_nutrient_classes.json", None, "CoLeaf Nutrient Screener (coffee)", "CC BY 4.0", 84.97, None, None, None),
     ]
     for tag in ("wave6a", "wave6b", "wave6c", "wave6d", "wave6e", "wave6f", "wave6g", "wave6h", "wave6i", "wave6j", "wave6k", "wave6l"):
         fn = "wave6b_veg_int8.onnx" if tag == "wave6b" else f"{tag}_crops_int8.onnx"
-        specs.append((tag, f"model/{fn}", f"model/{tag}_class_names.json", f"model/{tag}_model_card.json", "Mendeley Data (CC BY 4.0)", "CC BY 4.0", None, None, None))
+        specs.append((tag, f"model/{fn}", f"model/{tag}_class_names.json", f"model/{tag}_model_card.json", "Mendeley Data (CC BY 4.0)", "CC BY 4.0", None, None, None, None))
 
-    for tag, onnx_rel, cls_rel, card_rel, src_label, lic, fb_val, fb_f1, field_pct in specs:
+    for tag, onnx_rel, cls_rel, card_rel, src_label, lic, fb_val, fb_f1, field_pct, field_note in specs:
         fp = PROJECT_ROOT / onnx_rel
         cp = PROJECT_ROOT / cls_rel
         if not fp.is_file() or not cp.is_file():
@@ -198,8 +198,15 @@ def _collect_live_models() -> list[dict]:
             except Exception:
                 card = {}
         val_info = card.get("val") or {}
+        ft_info = card.get("field_test") or {}
         int8_val = val_info.get("int8_top1_accuracy_pct") or val_info.get("top1_accuracy_pct") or fb_val
         macro_f1 = val_info.get("macro_f1_pct") or fb_f1
+        eff_field_pct = ft_info.get("with_hint_top1_pct") if ft_info.get("with_hint_top1_pct") is not None else field_pct
+        eff_field_note = (
+            f"DigiGreen IN: {ft_info['with_hint_top1_pct']}% w/hint ({ft_info['no_hint_top1_pct']}% no-hint, n={ft_info['n']})"
+            if ft_info.get("with_hint_top1_pct") is not None
+            else field_note
+        )
         crops = sorted({c.split("___", 1)[0].lower() for c in classes if "___" in c}) if tag.startswith("wave6") else None
         out.append({
             "version_tag": f"{tag}-effv2s-int8-{len(classes)}c" if tag.startswith("wave6") else tag,
@@ -210,7 +217,8 @@ def _collect_live_models() -> list[dict]:
             "crops": crops,
             "val_accuracy_pct": int8_val,
             "macro_f1_pct": macro_f1,
-            "field_test_accuracy_pct": field_pct,
+            "field_test_accuracy_pct": eff_field_pct,
+            "field_test_note": eff_field_note,
             "license": card.get("license") or lic,
             "sources": card.get("sources") or [src_label],
         })

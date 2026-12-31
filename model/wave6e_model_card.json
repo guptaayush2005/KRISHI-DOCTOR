@@ -291,7 +291,26 @@
       ]
     ]
   },
-  "field_test": null,
+  "field_test": {
+    "dataset": "DigiGreen/Crop_Disease_Images (CC BY 4.0, real Indian field photos)",
+    "evaluated_at": "2026-12-31T20:11:53.021434+00:00",
+    "n": 25,
+    "no_hint_top1_pct": 8.0,
+    "with_hint_top1_pct": 8.0,
+    "healthy_vs_disease_pct": 8.0,
+    "top_confusions": [
+      {
+        "true": "Mustard___healthy",
+        "pred": "Mustard___Flea_beetle_moderate",
+        "count": 19
+      },
+      {
+        "true": "Mustard___healthy",
+        "pred": "Mustard___Flea_beetle_severe",
+        "count": 4
+      }
+    ]
+  },
   "promotion_gate": {
     "passed": false,
     "reasons": [

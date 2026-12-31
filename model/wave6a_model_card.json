@@ -673,7 +673,36 @@
     ],
     "int8_correct": 1303
   },
-  "field_test": null,
+  "field_test": {
+    "dataset": "DigiGreen/Crop_Disease_Images (CC BY 4.0, real Indian field photos)",
+    "evaluated_at": "2026-12-31T20:11:53.021434+00:00",
+    "n": 48,
+    "no_hint_top1_pct": 12.5,
+    "with_hint_top1_pct": 50.0,
+    "healthy_vs_disease_pct": 58.33,
+    "top_confusions": [
+      {
+        "true": "Wheat___healthy",
+        "pred": "Wheat___Stripe_rust",
+        "count": 10
+      },
+      {
+        "true": "Groundnut___Leaf_spot",
+        "pred": "Groundnut___healthy",
+        "count": 5
+      },
+      {
+        "true": "Groundnut___Leaf_spot",
+        "pred": "Groundnut___Alternaria_leaf_spot",
+        "count": 2
+      },
+      {
+        "true": "Groundnut___healthy",
+        "pred": "Groundnut___Leaf_spot",
+        "count": 2
+      }
+    ]
+  },
   "promotion_gate": {
     "passed": false,
     "reasons": [

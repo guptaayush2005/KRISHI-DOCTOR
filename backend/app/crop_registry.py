@@ -159,12 +159,13 @@ def _model_classes_by_prefix() -> dict[str, dict[str, Any]]:
         if w6a_classes:
             w6a_card = _load_json("model/wave6a_model_card.json", {})
             w6a_val = (w6a_card.get("val") or {}).get("int8_top1_accuracy_pct") or (w6a_card.get("val") or {}).get("top1_accuracy_pct")
+            w6a_ft = (w6a_card.get("field_test") or {}).get("with_hint_top1_pct")
             _add(
                 w6a_classes,
                 f"wave6a-effv2s-int8-{len(w6a_classes)}c",
                 "model/wave6a_crops_int8.onnx",
                 w6a_val,
-                None,
+                w6a_ft,
             )
 
     # Dynamically merge Wave 6B ONLY when real trained ONNX artifacts exist on disk
@@ -173,12 +174,13 @@ def _model_classes_by_prefix() -> dict[str, dict[str, Any]]:
         if w6b_classes:
             w6b_card = _load_json("model/wave6b_model_card.json", {})
             w6b_val = (w6b_card.get("val") or {}).get("int8_top1_accuracy_pct") or (w6b_card.get("val") or {}).get("top1_accuracy_pct")
+            w6b_ft = (w6b_card.get("field_test") or {}).get("with_hint_top1_pct")
             _add(
                 w6b_classes,
                 f"wave6b-effv2s-int8-{len(w6b_classes)}c",
                 "model/wave6b_veg_int8.onnx",
                 w6b_val,
-                None,
+                w6b_ft,
             )
 
     # Dynamically merge Wave 6C ONLY when real trained ONNX artifacts exist on disk
@@ -201,12 +203,13 @@ def _model_classes_by_prefix() -> dict[str, dict[str, Any]]:
         if w6d_classes:
             w6d_card = _load_json("model/wave6d_model_card.json", {})
             w6d_val = (w6d_card.get("val") or {}).get("int8_top1_accuracy_pct") or (w6d_card.get("val") or {}).get("top1_accuracy_pct")
+            w6d_ft = (w6d_card.get("field_test") or {}).get("with_hint_top1_pct")
             _add(
                 w6d_classes,
                 f"wave6d-effv2s-int8-{len(w6d_classes)}c",
                 "model/wave6d_crops_int8.onnx",
                 w6d_val,
-                None,
+                w6d_ft,
             )
 
     # Dynamically merge Wave 6E ONLY when real trained ONNX artifacts exist on disk
@@ -215,12 +218,13 @@ def _model_classes_by_prefix() -> dict[str, dict[str, Any]]:
         if w6e_classes:
             w6e_card = _load_json("model/wave6e_model_card.json", {})
             w6e_val = (w6e_card.get("val") or {}).get("int8_top1_accuracy_pct") or (w6e_card.get("val") or {}).get("top1_accuracy_pct")
+            w6e_ft = (w6e_card.get("field_test") or {}).get("with_hint_top1_pct")
             _add(
                 w6e_classes,
                 f"wave6e-effv2s-int8-{len(w6e_classes)}c",
                 "model/wave6e_crops_int8.onnx",
                 w6e_val,
-                None,
+                w6e_ft,
             )
 
     # Dynamically merge Wave 6F ONLY when real trained ONNX artifacts exist on disk
@@ -344,7 +348,11 @@ def build_crop_registry_entry(
         disease_ai_status = "PARTIALLY SUPPORTED"
         disease_model_version = model_info.get("model_version", "v3.0-effv2s-int8-50c")
         disease_model_file = model_info.get("model_file", "model/v3_effv2s_int8.onnx")
-        field_txt = f"PlantDoc field_test={disease_model_field}% (n=236)." if disease_model_field is not None else "External field_test pending."
+        field_txt = (
+            f"PlantDoc field_test={disease_model_field}% (n=236)."
+            if (disease_model_field is not None and "v3.0" in (model_info.get("model_version") or ""))
+            else (f"DigiGreen Indian field_test={disease_model_field}% (with crop_hint)." if disease_model_field is not None else "External field_test pending.")
+        )
         disease_note = (
             f"{disease_model_version} covers {len(disease_classes)} disease class(es)"
             + (" + healthy leaf." if has_healthy else " (no healthy-leaf class yet).")

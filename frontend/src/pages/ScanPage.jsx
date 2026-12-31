@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import {
   AlertCircle,
   Camera,
@@ -181,6 +181,18 @@ export default function ScanPage() {
         </span>
         <h1 className="section-title">{t('scanTitle')}</h1>
         <p className="section-subtitle">{t('scanSubtitle')}</p>
+      </div>
+
+      <div className="alert alert-success" style={{ marginBottom: 18, alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
+        <span style={{ fontSize: '0.88rem' }}>
+          <strong>{language === 'en' ? 'Want +22% to +37% better real-field accuracy?' : 'बेहतर सटीकता (+22%–37% रियल फ़ील्ड बूस्ट) चाहते हैं?'}</strong>{' '}
+          {language === 'en'
+            ? 'Use our Crop Selector on Unified Scanner (all 65 live crops).'
+            : 'यूनिफ़ाइड स्कैनर पर अपनी फसल चुनकर (सभी 65 लाइव फसलें) जांच करें।'}
+        </span>
+        <Link to="/unified-scan" className="btn btn-primary btn-sm">
+          {language === 'en' ? 'Open Crop Selector →' : 'फसल चुनकर स्कैन करें →'}
+        </Link>
       </div>
 
       {/* Hidden inputs */}

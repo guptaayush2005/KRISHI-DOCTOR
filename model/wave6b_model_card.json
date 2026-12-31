@@ -2023,7 +2023,36 @@
       ]
     ]
   },
-  "field_test": null,
+  "field_test": {
+    "dataset": "DigiGreen/Crop_Disease_Images (CC BY 4.0, real Indian field photos)",
+    "evaluated_at": "2026-12-31T20:11:53.021434+00:00",
+    "n": 106,
+    "no_hint_top1_pct": 30.19,
+    "with_hint_top1_pct": 51.89,
+    "healthy_vs_disease_pct": 63.21,
+    "top_confusions": [
+      {
+        "true": "Cauliflower___healthy",
+        "pred": "Cauliflower___Downy_mildew",
+        "count": 9
+      },
+      {
+        "true": "Brinjal___Wilt",
+        "pred": "Brinjal___White_mold",
+        "count": 8
+      },
+      {
+        "true": "Brinjal___healthy",
+        "pred": "Brinjal___White_mold",
+        "count": 7
+      },
+      {
+        "true": "Green_chilli___Leaf_curl_virus",
+        "pred": "Green_chilli___healthy",
+        "count": 5
+      }
+    ]
+  },
   "promotion_gate": {
     "passed": false,
     "reasons": [

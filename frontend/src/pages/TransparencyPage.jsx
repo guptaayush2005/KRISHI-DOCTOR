@@ -119,9 +119,20 @@ export default function TransparencyPage() {
                     <td>{lm.val_accuracy_pct != null ? `${lm.val_accuracy_pct}%` : '—'}</td>
                     <td>{lm.macro_f1_pct != null ? `${lm.macro_f1_pct}%` : '—'}</td>
                     <td>
-                      {lm.field_test_accuracy_pct != null
-                        ? <span className="badge badge-healthy">{lm.field_test_accuracy_pct}%</span>
-                        : <span className="badge badge-neutral">{hi ? 'शेष' : 'Pending'}</span>}
+                      {lm.field_test_accuracy_pct != null ? (
+                        <div>
+                          <span className={`badge ${lm.field_test_accuracy_pct >= 60 ? 'badge-healthy' : 'badge-warning'}`}>
+                            {lm.field_test_accuracy_pct}%
+                          </span>
+                          {lm.field_test_note && (
+                            <div style={{ fontSize: '0.68rem', color: 'var(--color-text-muted)', marginTop: 3, maxWidth: 190, lineHeight: 1.25 }}>
+                              {lm.field_test_note}
+                            </div>
+                          )}
+                        </div>
+                      ) : (
+                        <span className="badge badge-neutral">{hi ? 'शेष' : 'Pending'}</span>
+                      )}
                     </td>
                     <td>{lm.artifact_size_mb} MB</td>
                     <td><span className="badge badge-healthy">{lm.license}</span></td>
