@@ -60,7 +60,7 @@ export default function Footer() {
               <li><Link to="/community">Farmer Community</Link></li>
               <li><Link to="/assistant">{t('navAssistant')}</Link></li>
               <li><Link to="/dashboard">{t('navDashboard')}</Link></li>
-              <li><a href="/downloads/krishi-doctor.apk" download="KRISHI-DOCTOR.apk">Download Android App (.apk)</a></li>
+              <li><a href="/downloads/krishi-doctor-v2.0.apk" download="KRISHI-DOCTOR-v2.0.apk">Download Android App v2.0 (.apk)</a></li>
             </ul>
           </div>
 
