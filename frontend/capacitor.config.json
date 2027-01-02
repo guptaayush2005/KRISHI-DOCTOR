@@ -8,7 +8,7 @@
   },
   "plugins": {
     "SplashScreen": {
-      "launchShowDuration": 1400,
+      "launchShowDuration": 400,
       "launchAutoHide": true,
       "backgroundColor": "#14532D",
       "androidSplashResourceName": "splash",
@@ -17,8 +17,8 @@
     },
     "StatusBar": {
       "style": "LIGHT",
-      "backgroundColor": "#14532D",
-      "overlaysWebView": false
+      "backgroundColor": "#FFFFFF",
+      "overlaysWebView": true
     },
     "Keyboard": {
       "resize": "body",

@@ -447,7 +447,7 @@ export default function HomePage() {
                     : 'Direct camera leaf scanning, live expert chat, weather alerts, and offline saved reports — download the official APK directly from this website.'}
                 </p>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, fontSize: '0.82rem', color: 'var(--color-primary)', fontWeight: 600 }}>
-                  <span className="badge badge-healthy">v2.0.0</span>
+                  <span className="badge badge-healthy">v2.0.1</span>
                   <span className="badge badge-healthy">12.8 MB</span>
                   <span className="badge badge-healthy">Android 8.0+</span>
                   <span className="badge badge-healthy">{hi ? 'मुफ़्त' : 'Free'}</span>
@@ -462,7 +462,7 @@ export default function HomePage() {
                   style={{ width: '100%', justifyContent: 'center' }}
                 >
                   <Download size={20} />
-                  <span>{hi ? 'APK v2.0 डाउनलोड करें (KRISHI-DOCTOR-v2.0.apk)' : 'Download APK v2.0 (KRISHI-DOCTOR-v2.0.apk)'}</span>
+                  <span>{hi ? 'APK v2.0.1 डाउनलोड करें (KRISHI-DOCTOR-v2.0.apk)' : 'Download APK v2.0.1 (KRISHI-DOCTOR-v2.0.apk)'}</span>
                 </a>
                 <a
                   href={apkLegacyUrl}

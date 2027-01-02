@@ -236,8 +236,6 @@ export async function initNativeShell({ navigate, onResume, onPushToken }) {
   if (!isNativeApp()) return () => {};
 
   try {
-    await StatusBar.setOverlaysWebView({ overlay: false });
-    await StatusBar.setBackgroundColor({ color: '#FFFFFF' });
     await StatusBar.setStyle({ style: Style.Light });
   } catch {
     // ignore on unsupported WebView
@@ -248,23 +246,40 @@ export async function initNativeShell({ navigate, onResume, onPushToken }) {
   } catch {
     // ignore
   }
-
-  const backHandle = await CapApp.addListener('backButton', ({ canGoBack }) => {
-    const path = window.location.pathname;
-    if (canGoBack && path !== '/') {
-      window.history.back();
-    } else if (path !== '/') {
-      navigate('/');
-    } else {
-      CapApp.exitApp();
+  setTimeout(() => {
+    try {
+      SplashScreen.hide().catch(() => {});
+    } catch {
+      // ignore
     }
-  });
+  }, 800);
 
-  const resumeHandle = await CapApp.addListener('appStateChange', ({ isActive }) => {
-    if (isActive && typeof onResume === 'function') {
-      onResume();
-    }
-  });
+  let backHandle = null;
+  let resumeHandle = null;
+  try {
+    backHandle = await CapApp.addListener('backButton', ({ canGoBack }) => {
+      const path = window.location.pathname;
+      if (canGoBack && path !== '/') {
+        window.history.back();
+      } else if (path !== '/') {
+        navigate('/');
+      } else {
+        CapApp.exitApp();
+      }
+    });
+  } catch {
+    // ignore
+  }
+
+  try {
+    resumeHandle = await CapApp.addListener('appStateChange', ({ isActive }) => {
+      if (isActive && typeof onResume === 'function') {
+        onResume();
+      }
+    });
+  } catch {
+    // ignore
+  }
 
   // Only request/register FCM Push Notifications when Firebase google-services.json
   // is compiled into the Android app. Calling PushNotifications.register() without
@@ -303,7 +318,7 @@ export async function initNativeShell({ navigate, onResume, onPushToken }) {
   }
 
   return () => {
-    backHandle.remove();
-    resumeHandle.remove();
+    try { backHandle?.remove?.(); } catch {}
+    try { resumeHandle?.remove?.(); } catch {}
   };
 }

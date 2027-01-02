@@ -6,6 +6,7 @@ import Navbar from './components/Navbar';
 import BottomNav from './components/BottomNav';
 import Footer from './components/Footer';
 import OfflineBanner from './components/OfflineBanner';
+import ErrorBoundary from './components/ErrorBoundary';
 import { initNativeShell } from './utils/mobile';
 import { api } from './services/api';
 
@@ -84,59 +85,61 @@ function PageFallback() {
 
 export default function App() {
   return (
-    <LanguageProvider>
-      <AuthProvider>
-        <BrowserRouter>
-          <ScrollToTop />
-          <NativeBridge />
-          <OfflineBanner />
-          <Navbar />
-          <main className="page-main">
-            <Suspense fallback={<PageFallback />}>
-              <Routes>
-                <Route path="/" element={<HomePage />} />
-                <Route path="/scan" element={<ScanPage />} />
-                <Route path="/monitoring" element={<MonitoringPage />} />
-                <Route path="/nearby-stores" element={<NearbyStoresPage />} />
-                <Route path="/farms" element={<Navigate to="/nearby-stores" replace />} />
-                <Route path="/crops" element={<GlobalCropsPage />} />
-                <Route path="/fruits-veg" element={<FruitsVegetablesPage />} />
-                <Route path="/pests" element={<PestScannerPage />} />
-                <Route path="/pest-library" element={<PestLibraryPage />} />
-                <Route path="/nutrients" element={<NutrientsPage />} />
-                <Route path="/unified-scan" element={<UnifiedScannerPage />} />
-                <Route path="/transparency" element={<TransparencyPage />} />
-                <Route path="/advisory" element={<IntelligencePage />} />
-                <Route path="/ecosystem" element={<EcosystemPage />} />
-                <Route path="/live-experts" element={<LiveConsultPage />} />
-                <Route path="/expert/auth" element={<ExpertAuthPage />} />
-                <Route path="/expert/dashboard" element={<ExpertDashboardPage />} />
-                <Route path="/chat/:id" element={<ChatRoomPage />} />
-                <Route path="/sahayata-kendra" element={<GovtHelpCenterPage />} />
-                <Route path="/mandi" element={<MandiAndSchemesPage />} />
-                <Route path="/radar" element={<RadarAndSprayPage />} />
-                <Route path="/partners" element={<PartnersPage />} />
-                <Route path="/schemes" element={<SchemesPage />} />
-                <Route path="/community" element={<CommunityPage />} />
-                <Route path="/results/:id" element={<ResultPage />} />
-                <Route path="/assistant" element={<AssistantPage />} />
-                <Route path="/dashboard" element={<DashboardPage />} />
-                <Route path="/compare" element={<ComparePage />} />
-                <Route path="/admin" element={<AdminPage />} />
-                <Route path="/auth" element={<AuthPage />} />
-                <Route path="/profile" element={<ProfilePage />} />
-                <Route path="/about" element={<AboutPage />} />
-                <Route path="/contact" element={<ContactPage />} />
-                <Route path="/privacy" element={<PrivacyPage />} />
-                <Route path="/terms" element={<TermsPage />} />
-                <Route path="*" element={<HomePage />} />
-              </Routes>
-            </Suspense>
-          </main>
-          <Footer />
-          <BottomNav />
-        </BrowserRouter>
-      </AuthProvider>
-    </LanguageProvider>
+    <ErrorBoundary>
+      <LanguageProvider>
+        <AuthProvider>
+          <BrowserRouter>
+            <ScrollToTop />
+            <NativeBridge />
+            <OfflineBanner />
+            <Navbar />
+            <main className="page-main">
+              <Suspense fallback={<PageFallback />}>
+                <Routes>
+                  <Route path="/" element={<HomePage />} />
+                  <Route path="/scan" element={<ScanPage />} />
+                  <Route path="/monitoring" element={<MonitoringPage />} />
+                  <Route path="/nearby-stores" element={<NearbyStoresPage />} />
+                  <Route path="/farms" element={<Navigate to="/nearby-stores" replace />} />
+                  <Route path="/crops" element={<GlobalCropsPage />} />
+                  <Route path="/fruits-veg" element={<FruitsVegetablesPage />} />
+                  <Route path="/pests" element={<PestScannerPage />} />
+                  <Route path="/pest-library" element={<PestLibraryPage />} />
+                  <Route path="/nutrients" element={<NutrientsPage />} />
+                  <Route path="/unified-scan" element={<UnifiedScannerPage />} />
+                  <Route path="/transparency" element={<TransparencyPage />} />
+                  <Route path="/advisory" element={<IntelligencePage />} />
+                  <Route path="/ecosystem" element={<EcosystemPage />} />
+                  <Route path="/live-experts" element={<LiveConsultPage />} />
+                  <Route path="/expert/auth" element={<ExpertAuthPage />} />
+                  <Route path="/expert/dashboard" element={<ExpertDashboardPage />} />
+                  <Route path="/chat/:id" element={<ChatRoomPage />} />
+                  <Route path="/sahayata-kendra" element={<GovtHelpCenterPage />} />
+                  <Route path="/mandi" element={<MandiAndSchemesPage />} />
+                  <Route path="/radar" element={<RadarAndSprayPage />} />
+                  <Route path="/partners" element={<PartnersPage />} />
+                  <Route path="/schemes" element={<SchemesPage />} />
+                  <Route path="/community" element={<CommunityPage />} />
+                  <Route path="/results/:id" element={<ResultPage />} />
+                  <Route path="/assistant" element={<AssistantPage />} />
+                  <Route path="/dashboard" element={<DashboardPage />} />
+                  <Route path="/compare" element={<ComparePage />} />
+                  <Route path="/admin" element={<AdminPage />} />
+                  <Route path="/auth" element={<AuthPage />} />
+                  <Route path="/profile" element={<ProfilePage />} />
+                  <Route path="/about" element={<AboutPage />} />
+                  <Route path="/contact" element={<ContactPage />} />
+                  <Route path="/privacy" element={<PrivacyPage />} />
+                  <Route path="/terms" element={<TermsPage />} />
+                  <Route path="*" element={<HomePage />} />
+                </Routes>
+              </Suspense>
+            </main>
+            <Footer />
+            <BottomNav />
+          </BrowserRouter>
+        </AuthProvider>
+      </LanguageProvider>
+    </ErrorBoundary>
   );
 }

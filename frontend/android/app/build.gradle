@@ -13,8 +13,9 @@ android {
     defaultConfig {
         applicationId "com.krishidoctor.app"
         minSdkVersion rootProject.ext.minSdkVersion
-        versionCode 2
-        versionName "2.0.0"
+        targetSdkVersion rootProject.ext.targetSdkVersion
+        versionCode 3
+        versionName "2.0.1"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -29,17 +30,28 @@ android {
     def hasReleaseKey = ksPath && ksPass && keyAliasEnv && keyPassEnv && file(ksPath).exists()
 
     signingConfigs {
+        debug {
+            enableV1Signing = true
+            enableV2Signing = true
+            enableV3Signing = true
+        }
         release {
             if (hasReleaseKey) {
                 storeFile file(ksPath)
                 storePassword ksPass
                 keyAlias keyAliasEnv
                 keyPassword keyPassEnv
+                enableV1Signing = true
+                enableV2Signing = true
+                enableV3Signing = true
             }
         }
     }
 
     buildTypes {
+        debug {
+            signingConfig signingConfigs.debug
+        }
         release {
             if (hasReleaseKey) {
                 signingConfig signingConfigs.release
@@ -48,6 +60,12 @@ android {
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
     }
+}
+
+def hasGoogleServices = file('google-services.json').exists() && file('google-services.json').length() > 0
+if (!hasGoogleServices) {
+    android.sourceSets.debug.manifest.srcFile 'src/nofcm/AndroidManifest.xml'
+    android.sourceSets.release.manifest.srcFile 'src/nofcm/AndroidManifest.xml'
 }
 
 dependencies {
